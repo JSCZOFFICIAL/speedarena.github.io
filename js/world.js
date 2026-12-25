@@ -15,6 +15,9 @@ class WorldBuilder {
         this.groundMat = null;
         this.gantryLights = [];
         this.plazaRing = null;
+        this.plazaStudioLights = [];
+        this.lampPoolMat = null;
+        this.roadStudMat = null;
         this.holoPanels = [];
         this.particles = null;
 
@@ -34,7 +37,7 @@ class WorldBuilder {
             map: this.textures.asphaltDiffuse,
             roughnessMap: this.textures.asphaltRoughness,
             bumpMap: this.textures.asphaltBump,
-            bumpScale: 0.12,
+            bumpScale: 0.035,
             color: 0xffffff,
             roughness: 0.72,
             metalness: 0.18,
@@ -107,6 +110,22 @@ class WorldBuilder {
         this.plazaRing.rotation.x = Math.PI / 2;
         this.plazaRing.position.y = 0.18;
         this.scene.add(this.plazaRing);
+
+        // 3-Point Automotive Showcase Studio Lights hovering over the Central Plaza
+        const keySpot = new THREE.SpotLight(0xfff4e6, 1.4, 95, Math.PI / 3.2, 0.6, 1.2);
+        keySpot.position.set(16, 22, 14);
+        this.scene.add(keySpot);
+        this.scene.add(keySpot.target);
+
+        const cyanRim = new THREE.PointLight(0x00e5ff, 1.6, 70, 1.5);
+        cyanRim.position.set(-18, 9, -12);
+        this.scene.add(cyanRim);
+
+        const warmRim = new THREE.PointLight(0xff3b9a, 1.1, 65, 1.5);
+        warmRim.position.set(18, 7, -14);
+        this.scene.add(warmRim);
+
+        this.plazaStudioLights = [keySpot, cyanRim, warmRim];
 
         // Start/Finish Iconic Architectural Gantry Arch at Z = +45
         const gantry = new THREE.Group();
@@ -360,6 +379,56 @@ class WorldBuilder {
         armMesh.instanceMatrix.needsUpdate = true;
         bulbMesh.instanceMatrix.needsUpdate = true;
         this.scene.add(poleMesh, armMesh, bulbMesh);
+
+        // Distinct Glowing Asphalt Streetlamp Light Pools beneath every boulevard streetlamp
+        this.lampPoolMat = new THREE.MeshBasicMaterial({
+            map: this.textures.lampPool,
+            color: 0x7fd8ff,
+            transparent: true,
+            opacity: 0.0,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+        const poolGeo = new THREE.PlaneGeometry(26, 26);
+        poolGeo.rotateX(-Math.PI / 2);
+        const poolMesh = new THREE.InstancedMesh(poolGeo, this.lampPoolMat, lampPositions.length);
+        lampPositions.forEach((p, idx) => {
+            const armDx = Math.cos(p.rot) * 6.5;
+            const armDz = -Math.sin(p.rot) * 6.5;
+            dummy.position.set(p.x + armDx, 0.14, p.z + armDz);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            poolMesh.setMatrixAt(idx, dummy.matrix);
+        });
+        poolMesh.instanceMatrix.needsUpdate = true;
+        this.scene.add(poolMesh);
+
+        // Reflective Cat's-Eye Glowing Road Studs lining all 4 Grand Boulevards
+        const studCoords = [];
+        for (let d = 70; d <= WORLD_LIMIT - 120; d += 75) {
+            [-32.5, 32.5].forEach(side => {
+                studCoords.push({ x: side, z: d }, { x: side, z: -d });
+                studCoords.push({ x: d, z: side }, { x: -d, z: side });
+            });
+        }
+        this.roadStudMat = new THREE.MeshStandardMaterial({
+            color: 0x00f0ff,
+            emissive: new THREE.Color(0x00e5ff),
+            emissiveIntensity: 1.6,
+            roughness: 0.15
+        });
+        const studGeo = new THREE.BoxGeometry(0.9, 0.22, 1.5);
+        const studMesh = new THREE.InstancedMesh(studGeo, this.roadStudMat, studCoords.length);
+        studCoords.forEach((s, idx) => {
+            dummy.position.set(s.x, 0.12, s.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            studMesh.setMatrixAt(idx, dummy.matrix);
+        });
+        studMesh.instanceMatrix.needsUpdate = true;
+        this.scene.add(studMesh);
 
         // Instanced Stylized Trees (Trunks + Lush Multi-Tier Crowns)
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 });
@@ -641,18 +710,35 @@ class WorldBuilder {
     }
 
     update(delta, elapsed, nightFactor) {
-        // Animate wet/dry asphalt reflectivity based on weather
-        const targetRoughness = PersistedSettings.weather === 'rain' ? 0.22 : 0.72;
+        // Animate wet/dry asphalt reflectivity based on weather (smooth cinematic wetness without grazing blowout)
+        const isRain = PersistedSettings.weather === 'rain';
+        const targetRoughness = isRain ? 0.28 : 0.68;
         this.groundMat.roughness = THREE.MathUtils.lerp(this.groundMat.roughness, targetRoughness, Math.min(1, delta * 3));
-        this.groundMat.envMapIntensity = PersistedSettings.weather === 'rain' ? 1.85 : 0.95;
+        this.groundMat.envMapIntensity = isRain ? 1.38 : 1.05;
 
-        // Skyscraper windows & streetlamps glow dynamically at dusk/night!
-        const nightBoost = 0.22 + nightFactor * 2.1;
+        // Skyscraper windows, streetlamps, glowing light pools & road studs respond vividly to dusk/night/rain!
+        const nightBoost = 0.22 + nightFactor * 2.25;
         if (this.buildingMat) {
-            this.buildingMat.emissiveIntensity = Math.max(0.02, nightFactor * 1.85);
+            this.buildingMat.emissiveIntensity = Math.max(0.02, nightFactor * 2.0);
         }
         for (let i = 0; i < this.lampEmissiveMats.length; i++) {
             this.lampEmissiveMats[i].emissiveIntensity = nightBoost;
+        }
+        if (this.lampPoolMat) {
+            const poolAlpha = PersistedSettings.glowEnabled
+                ? Math.max(0, (nightFactor - 0.15) * (isRain ? 0.44 : 0.34))
+                : 0;
+            this.lampPoolMat.opacity = poolAlpha;
+        }
+        if (this.roadStudMat) {
+            this.roadStudMat.emissiveIntensity = 0.4 + nightFactor * 2.8 + (isRain ? 0.6 : 0);
+        }
+        // Central Plaza 3-point automotive studio showcase lights scale smoothly with time of day
+        if (this.plazaStudioLights.length === 3) {
+            const boost = 0.65 + nightFactor * 1.45;
+            this.plazaStudioLights[0].intensity = 1.15 * boost;
+            this.plazaStudioLights[1].intensity = (0.55 + nightFactor * 2.1) * (PersistedSettings.glowEnabled ? 1 : 0.4);
+            this.plazaStudioLights[2].intensity = (0.40 + nightFactor * 1.6) * (PersistedSettings.glowEnabled ? 1 : 0.4);
         }
 
         // Scroll boost pad chevron texture smoothly

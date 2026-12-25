@@ -644,7 +644,10 @@ function prepareRaceEntities() {
         car.driftAmount = 0;
         car.topSpeedKmh = 0;
         car.gear = 1;
-        car.rpmNorm = 0.15;
+        car.lastGear = 1;
+        car.engineRpm = 1150;
+        car.throttleLoad = 0;
+        car.rpmNorm = 0.08;
         car.oobTimer = 0;
         car.targetIndex = 0;
         car.aiTargetRot = 0;
@@ -909,19 +912,61 @@ function updateCarPhysics(p, delta, elapsed, nightFactor) {
         p.oobTimer = 0;
     }
 
-    // Realistic 7-Speed Hypercar Gear & RPM Telemetry Calculation
+    // Realistic 7-Speed Hypercar Gearbox, Smooth Flywheel RPM Inertia & Shift Bark
     const kmh = Math.abs(p.vel * 2.25);
     if (kmh > p.topSpeedKmh) p.topSpeedKmh = kmh;
-    const gearThresholds = [0, 62, 115, 168, 224, 282, 345, 500];
-    let gear = 1;
-    for (let g = 1; g <= 7; g++) {
-        if (kmh >= gearThresholds[g - 1]) gear = g;
+
+    const countdownThrottle = (appState === 'countdown') && (
+        (!isAI && p.id === 1 && !!keys['KeyW']) ||
+        (!isAI && p.id === 2 && !!keys['ArrowUp'])
+    );
+    const activeThrottle = (appState === 'racing' && ctrl.up) || countdownThrottle;
+    const targetLoad = activeThrottle ? (p.isBoosting ? 1.0 : 0.92) : 0.0;
+    p.throttleLoad = THREE.MathUtils.lerp(p.throttleLoad, targetLoad, Math.min(1, delta * 9));
+
+    let targetRpm = 1150;
+    if (appState === 'countdown') {
+        // Launch-control neutral revving on the start grid!
+        p.gear = 'N';
+        if (countdownThrottle) {
+            targetRpm = 6850 + Math.sin(elapsed * 38) * 260;
+        } else {
+            targetRpm = 1150 + Math.sin(elapsed * 7) * 45;
+        }
+    } else if (p.vel < -1.0) {
+        p.gear = 'R';
+        targetRpm = 1350 + Math.min(1, kmh / 95) * 4200;
+    } else {
+        // Authentic overlapping hypercar gear ratios (upshifts drop cleanly to ~5800-7300 RPM, never stalling to idle!)
+        const gearTops = [78, 138, 202, 270, 342, 420, 620];
+        const gearDropRpm = [1150, 5600, 6050, 6400, 6750, 7050, 7250];
+        let gIdx = 0;
+        while (gIdx < gearTops.length - 1 && kmh > gearTops[gIdx]) gIdx++;
+
+        const newGear = gIdx + 1;
+        const lowKmh = gIdx === 0 ? 0 : gearTops[gIdx - 1];
+        const highKmh = gearTops[gIdx];
+        const gearFrac = THREE.MathUtils.clamp((kmh - lowKmh) / Math.max(1, highKmh - lowKmh), 0, 1);
+        const floorRpm = gearDropRpm[gIdx];
+        const peakRpm = gIdx === 6 ? 9250 : 9050;
+        targetRpm = floorRpm + gearFrac * (peakRpm - floorRpm);
+
+        // Trigger authentic dual-clutch shift bark & exhaust flame pop on gear changes!
+        if (typeof p.lastGear === 'number' && newGear !== p.lastGear && appState === 'racing') {
+            const isDown = newGear < p.lastGear;
+            if (!isAI || p.id === 1) AudioEngine.playShiftPop(isDown);
+            if (!isDown && PersistedSettings.particlesEnabled) {
+                world.particles.emitNitroSparks(p.pos, p.rot, 0xffaa33);
+            }
+        }
+        p.lastGear = newGear;
+        p.gear = newGear;
     }
-    const low = gearThresholds[gear - 1], high = gearThresholds[gear];
-    p.gear = p.vel < -1 ? 'R' : gear;
-    p.rpmNorm = p.vel < -1
-        ? Math.min(0.85, 0.25 + kmh / 120)
-        : THREE.MathUtils.clamp(0.18 + ((kmh - low) / Math.max(1, high - low)) * 0.82, 0.15, 1.0);
+
+    // Smooth physical flywheel inertia (prevents abrupt pitch jumps or speaker clicks!)
+    const rpmRate = targetRpm > p.engineRpm ? 11.5 : 7.0;
+    p.engineRpm = THREE.MathUtils.lerp(p.engineRpm, targetRpm, Math.min(1, delta * rpmRate));
+    p.rpmNorm = THREE.MathUtils.clamp((p.engineRpm - 1050) / 8150, 0.04, 1.0);
 
     // Sync 3D Mesh + Realistic Visual Animations
     p.mesh.position.copy(p.pos);
@@ -934,11 +979,13 @@ function updateCarPhysics(p, delta, elapsed, nightFactor) {
     // Camera System (Chase / Far / Hood / Dynamic + Smooth Fly-In + Speed Shake)
     updateCarCamera(p, delta, elapsed);
 
-    // Dynamic Audio Engine
+    // Dynamic Realistic Zero-Distortion V10 Audio Engine
     const eng = p.id === 1 ? AudioEngine.p1Engine : AudioEngine.p2Engine;
     const audioActive = (appState === 'racing' || appState === 'countdown') &&
                         (p.id === 1 || gameMode === 2);
-    if (eng) AudioEngine.updateEngine(eng, p.vel, p.rpmNorm, p.isBoosting, p.driftAmount, audioActive);
+    if (eng) {
+        AudioEngine.updateEngine(eng, p.engineRpm, p.throttleLoad, kmh, p.isBoosting, p.driftAmount, audioActive);
+    }
 
     // HUD & Core Collection
     if (appState === 'racing' || appState === 'countdown') {

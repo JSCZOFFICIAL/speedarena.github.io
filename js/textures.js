@@ -20,6 +20,9 @@ const TextureForge = {
         this.cache.beaconGradient   = this.createBeaconGradient();
         this.cache.boostChevron     = this.createBoostChevron();
         this.cache.barrierStripe    = this.createBarrierStripe();
+        this.cache.contactShadow    = this.createContactShadow();
+        this.cache.anamorphicFlare  = this.createAnamorphicFlare();
+        this.cache.lampPool         = this.createLampPool();
         this.cache.ready = true;
         return this.cache;
     },
@@ -93,23 +96,25 @@ const TextureForge = {
         }
         const tex = new THREE.CanvasTexture(canvas);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(96, 96);
+        tex.repeat.set(160, 160);
+        tex.anisotropy = 8;
         return tex;
     },
 
     createAsphaltBump() {
-        const { canvas, ctx } = this.makeCanvas(256, 256);
-        const img = ctx.createImageData(256, 256);
+        const { canvas, ctx } = this.makeCanvas(512, 512);
+        const img = ctx.createImageData(512, 512);
         const d = img.data;
         for (let i = 0; i < d.length; i += 4) {
-            const v = 100 + Math.random() * 60;
+            const v = 112 + Math.random() * 32;
             d[i] = d[i + 1] = d[i + 2] = v;
             d[i + 3] = 255;
         }
         ctx.putImageData(img, 0, 0);
         const tex = new THREE.CanvasTexture(canvas);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(120, 120);
+        tex.repeat.set(520, 520);
+        tex.anisotropy = 8;
         return tex;
     },
 
@@ -324,5 +329,80 @@ const TextureForge = {
         tex.repeat.set(90, 1);
         tex.encoding = THREE.sRGBEncoding;
         return tex;
+    },
+
+    createContactShadow() {
+        // Photorealistic baked Ambient Occlusion shadow directly beneath chassis & 4 tire patches
+        const { canvas, ctx } = this.makeCanvas(256, 512);
+        ctx.clearRect(0, 0, 256, 512);
+
+        // Soft outer chassis penumbra
+        ctx.save();
+        ctx.translate(128, 256);
+        ctx.scale(1.0, 1.85);
+        const outer = ctx.createRadialGradient(0, 0, 18, 0, 0, 118);
+        outer.addColorStop(0.0, 'rgba(0, 0, 0, 0.86)');
+        outer.addColorStop(0.55, 'rgba(0, 0, 0, 0.56)');
+        outer.addColorStop(0.82, 'rgba(0, 0, 0, 0.18)');
+        outer.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+        ctx.fillStyle = outer;
+        ctx.beginPath();
+        ctx.arc(0, 0, 118, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Deep dark AO contact pockets under all 4 tires
+        const wheels = [
+            { x: 64, y: 122 }, { x: 192, y: 122 },
+            { x: 62, y: 392 }, { x: 194, y: 392 }
+        ];
+        wheels.forEach(w => {
+            const wg = ctx.createRadialGradient(w.x, w.y, 4, w.x, w.y, 38);
+            wg.addColorStop(0.0, 'rgba(0, 0, 0, 0.92)');
+            wg.addColorStop(0.5, 'rgba(0, 0, 0, 0.45)');
+            wg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+            ctx.fillStyle = wg;
+            ctx.beginPath();
+            ctx.arc(w.x, w.y, 38, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        return new THREE.CanvasTexture(canvas);
+    },
+
+    createAnamorphicFlare() {
+        const { canvas, ctx } = this.makeCanvas(512, 128);
+        ctx.clearRect(0, 0, 512, 128);
+        const streak = ctx.createLinearGradient(0, 64, 512, 64);
+        streak.addColorStop(0.0, 'rgba(255,255,255,0)');
+        streak.addColorStop(0.32, 'rgba(200,235,255,0.22)');
+        streak.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+        streak.addColorStop(0.68, 'rgba(200,235,255,0.22)');
+        streak.addColorStop(1.0, 'rgba(255,255,255,0)');
+
+        const vert = ctx.createRadialGradient(256, 64, 2, 256, 64, 62);
+        vert.addColorStop(0, 'rgba(255,255,255,1)');
+        vert.addColorStop(0.35, 'rgba(255,255,255,0.35)');
+        vert.addColorStop(1, 'rgba(255,255,255,0)');
+
+        ctx.fillStyle = streak;
+        ctx.fillRect(0, 54, 512, 20);
+        ctx.fillStyle = vert;
+        ctx.beginPath();
+        ctx.arc(256, 64, 62, 0, Math.PI * 2);
+        ctx.fill();
+        return new THREE.CanvasTexture(canvas);
+    },
+
+    createLampPool() {
+        const { canvas, ctx } = this.makeCanvas(256, 256);
+        const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+        g.addColorStop(0.0, 'rgba(255, 255, 255, 0.72)');
+        g.addColorStop(0.28, 'rgba(215, 240, 255, 0.36)');
+        g.addColorStop(0.65, 'rgba(140, 210, 255, 0.11)');
+        g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(canvas);
     }
 };

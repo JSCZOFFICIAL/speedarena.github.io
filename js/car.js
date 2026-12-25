@@ -280,23 +280,23 @@ function createHypercarModel(id, colorHex, textures) {
             side: THREE.DoubleSide
         });
         const beam = new THREE.Mesh(beamGeo, beamMat);
-        beam.position.set(hx, 0.62, 3.58);
-        beam.scale.set(1.0, 0.24, 1.0); // Flat road-hugging projector spread
-        beam.rotation.x = 0.05;
+        beam.position.set(hx, 0.46, 3.58);
+        beam.scale.set(0.95, 0.16, 1.0); // Ultra-low road-hugging projector spread
+        beam.rotation.x = 0.025;
         bodyGroup.add(beam);
         headlightHaloSprites.push(beam);
 
-        // Headlight lens flare sprite
+        // Headlight lens flare sprite + subtle anamorphic cinema streak
         const flare = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: textures.radialGlow,
+            map: textures.anamorphicFlare,
             color: 0xe6f7ff,
             transparent: true,
             opacity: 0.65,
             blending: THREE.AdditiveBlending,
             depthWrite: false
         }));
-        flare.position.set(hx, 0.74, 3.62);
-        flare.scale.set(1.8, 1.1, 1);
+        flare.position.set(hx, 0.74, 3.64);
+        flare.scale.set(3.2, 0.85, 1);
         bodyGroup.add(flare);
         headlightHaloSprites.push(flare);
     });
@@ -430,7 +430,9 @@ function createHypercarModel(id, colorHex, textures) {
     const discMat = new THREE.MeshStandardMaterial({
         map: textures.brakeDisc,
         metalness: 0.85,
-        roughness: 0.32
+        roughness: 0.30,
+        emissive: new THREE.Color(0xff3800),
+        emissiveIntensity: 0.0
     });
 
     const wheelSpecs = [
@@ -508,7 +510,18 @@ function createHypercarModel(id, colorHex, textures) {
         wheels.push({ spinGroup, radius: spec.r });
     });
 
-    // 8. Neon Underglow Pool + Real Dynamic Car Lights
+    // 8. Grounded Contact Ambient Occlusion Shadow + Neon Underglow + Dynamic Brake & Nitro Lights
+    const aoShadowMat = new THREE.MeshBasicMaterial({
+        map: textures.contactShadow,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false
+    });
+    const aoShadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 8.8), aoShadowMat);
+    aoShadowPlane.rotation.x = -Math.PI / 2;
+    aoShadowPlane.position.y = 0.025;
+    root.add(aoShadowPlane);
+
     const underglowMat = new THREE.MeshBasicMaterial({
         map: textures.radialGlow,
         color: colorHex,
@@ -523,17 +536,24 @@ function createHypercarModel(id, colorHex, textures) {
     root.add(underglowPlane);
 
     const underglowLight = new THREE.PointLight(colorHex, 1.8, 36, 1.6);
-    underglowLight.position.set(0, 1.2, 0);
+    underglowLight.position.set(0, 1.15, 0);
     root.add(underglowLight);
 
+    // Unified Dynamic Rear Light (casts crimson glow on braking, vivid flickering cyan-blue on Nitro!)
+    const rearActionLight = new THREE.PointLight(0xff1030, 0.4, 30, 1.6);
+    rearActionLight.position.set(0, 0.82, -4.5);
+    root.add(rearActionLight);
+
     // Real dynamic Headlight SpotLight (projects forward onto road & landmarks!)
-    const headSpot = new THREE.SpotLight(0xe6f5ff, 0.0, 220, Math.PI / 4.2, 0.55, 1.3);
+    const headSpot = new THREE.SpotLight(0xe6f5ff, 0.0, 240, Math.PI / 4.0, 0.55, 1.25);
     headSpot.position.set(0, 1.15, 3.4);
     const headTarget = new THREE.Object3D();
-    headTarget.position.set(0, 0.0, 42);
+    headTarget.position.set(0, 0.0, 44);
     root.add(headSpot);
     root.add(headTarget);
     headSpot.target = headTarget;
+
+    let brakeHeat = 0;
 
     // Helper methods for live color/finish/animation updates
     const carVisuals = {
@@ -600,43 +620,65 @@ function createHypercarModel(id, colorHex, textures) {
             const targetWing = brakeInput ? -0.45 : (isBoosting ? 0.08 : -0.05);
             wingPivot.rotation.x = THREE.MathUtils.lerp(wingPivot.rotation.x, targetWing, Math.min(1, delta * 10));
 
-            // 4. Tail / Brake light intensity
-            const brakeIntensity = brakeInput ? 5.2 : (1.5 + nightFactor * 1.4);
+            // 4. Tail / Brake light intensity + Ceramic Brake Rotor Thermal Glow
+            const brakeIntensity = brakeInput ? 5.6 : (1.5 + nightFactor * 1.5);
             tailLightMat.emissiveIntensity = THREE.MathUtils.lerp(tailLightMat.emissiveIntensity, brakeIntensity, Math.min(1, delta * 14));
+
+            // Ceramic rotors heat up & glow fiery ember-orange during hard high-speed braking!
+            if (brakeInput && Math.abs(vel) > 25) {
+                brakeHeat = Math.min(1, brakeHeat + delta * 1.8);
+            } else {
+                brakeHeat = Math.max(0, brakeHeat - delta * 0.45);
+            }
+            discMat.emissiveIntensity = brakeHeat * 3.5;
+
+            // Ground Contact Ambient Occlusion adjusts naturally with daylight/night
+            aoShadowMat.opacity = 0.76 - nightFactor * 0.24;
+
             tailGlowSprites.forEach(s => {
                 s.material.opacity = PersistedSettings.glowEnabled
-                    ? (brakeInput ? 0.92 : (0.32 + nightFactor * 0.42))
+                    ? (brakeInput ? 0.94 : (0.34 + nightFactor * 0.44))
                     : 0.15;
-                const sc = brakeInput ? 3.2 : 2.0;
+                const sc = brakeInput ? 3.4 : 2.1;
                 s.scale.set(sc, sc * 0.52, 1);
             });
 
             // 5. Headlights & Underglow auto-brighten at twilight/night/rain
             const isRain = PersistedSettings.weather === 'rain';
             const lightNeed = Math.max(nightFactor, isRain ? 0.65 : 0.0);
-            headSpot.intensity = lightNeed * 3.8;
-            headlightMat.emissiveIntensity = 1.6 + lightNeed * 3.2;
+            headSpot.intensity = lightNeed * 4.4;
+            headlightMat.emissiveIntensity = 1.6 + lightNeed * 3.5;
 
-            headlightHaloSprites.forEach((obj, idx) => {
+            headlightHaloSprites.forEach(obj => {
                 if (obj.isMesh) {
-                    // Volumetric headlight cone
                     obj.visible = PersistedSettings.glowEnabled && lightNeed > 0.18;
-                    obj.material.opacity = lightNeed * 0.14;
+                    obj.material.opacity = lightNeed * 0.10;
                 } else {
                     obj.visible = PersistedSettings.glowEnabled;
-                    obj.material.opacity = 0.25 + lightNeed * 0.65;
+                    obj.material.opacity = 0.25 + lightNeed * 0.68;
                 }
             });
 
             underglowPlane.visible = PersistedSettings.glowEnabled;
-            underglowMat.opacity = 0.22 + lightNeed * 0.58 + (isBoosting ? 0.2 : 0);
-            underglowLight.intensity = 0.55 + lightNeed * 2.2 + (isBoosting ? 1.2 : 0);
+            underglowMat.opacity = 0.22 + lightNeed * 0.58 + (isBoosting ? 0.22 : 0);
+            underglowLight.intensity = 0.6 + lightNeed * 2.4 + (isBoosting ? 1.4 : 0);
 
-            // 6. Quad Exhaust Nitro Afterburner Flames
+            // 6. Quad Exhaust Nitro Afterburner Flames + Unified Rear Dynamic Light (Nitro Cyan / Brake Crimson)
             const flameTarget = isBoosting ? 1.0 : 0.0;
             const flicker = 0.82 + Math.random() * 0.42;
-            flameMat.opacity = THREE.MathUtils.lerp(flameMat.opacity, flameTarget * 0.85, Math.min(1, delta * 18));
-            flameInnerMat.opacity = THREE.MathUtils.lerp(flameInnerMat.opacity, flameTarget * 0.95, Math.min(1, delta * 18));
+            flameMat.opacity = THREE.MathUtils.lerp(flameMat.opacity, flameTarget * 0.88, Math.min(1, delta * 18));
+            flameInnerMat.opacity = THREE.MathUtils.lerp(flameInnerMat.opacity, flameTarget * 0.96, Math.min(1, delta * 18));
+
+            if (isBoosting) {
+                rearActionLight.color.setHex(0x00e8ff);
+                rearActionLight.intensity = 3.6 * flicker;
+            } else if (brakeInput) {
+                rearActionLight.color.setHex(0xff1030);
+                rearActionLight.intensity = THREE.MathUtils.lerp(rearActionLight.intensity, 3.4, Math.min(1, delta * 14));
+            } else {
+                rearActionLight.color.setHex(0xff1030);
+                rearActionLight.intensity = THREE.MathUtils.lerp(rearActionLight.intensity, 0.35 + nightFactor * 0.8, Math.min(1, delta * 10));
+            }
             exhaustFlames.forEach(f => {
                 const visible = flameMat.opacity > 0.03;
                 f.outer.visible = visible;
@@ -666,7 +708,11 @@ function createHypercarModel(id, colorHex, textures) {
         driftAmount: 0,
         topSpeedKmh: 0,
         gear: 1,
+        lastGear: 1,
+        engineRpm: 1150,
+        throttleLoad: 0,
         rpmNorm: 0.15,
+        shiftFlashTimer: 0,
         oobTimer: 0,
         targetIndex: 0,
         color: new THREE.Color(colorHex),

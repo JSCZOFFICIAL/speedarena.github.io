@@ -49,27 +49,32 @@ class SkyLightingEngine {
         this.hemiLight = new THREE.HemisphereLight(0xd0ecff, 0x3a404d, 0.85);
         this.scene.add(this.hemiLight);
 
-        // Primary Sun / Moon shadow-casting directional light
-        this.sunLight = new THREE.DirectionalLight(0xffffff, 1.8);
+        // Primary Sun / Moon shadow-casting directional light (tight high-density shadow frustum!)
+        this.sunLight = new THREE.DirectionalLight(0xffffff, 1.9);
         this.sunLight.position.set(160, 260, 120);
         this.sunLight.castShadow = true;
         this.sunLight.shadow.mapSize.set(2048, 2048);
-        this.sunLight.shadow.camera.near = 20;
-        this.sunLight.shadow.camera.far = 900;
-        const d = 140;
+        this.sunLight.shadow.camera.near = 25;
+        this.sunLight.shadow.camera.far = 760;
+        const d = 105;
         this.sunLight.shadow.camera.left = -d;
         this.sunLight.shadow.camera.right = d;
         this.sunLight.shadow.camera.top = d;
         this.sunLight.shadow.camera.bottom = -d;
-        this.sunLight.shadow.bias = -0.0005;
-        this.sunLight.shadow.normalBias = 0.04;
+        this.sunLight.shadow.bias = -0.00035;
+        this.sunLight.shadow.normalBias = 0.035;
         this.scene.add(this.sunLight);
         this.scene.add(this.sunLight.target);
 
-        // Cool counter-rim directional light for sculpted metallic highlights
-        this.rimLight = new THREE.DirectionalLight(0x56b4ff, 0.45);
-        this.rimLight.position.set(-140, 80, -180);
+        // Cool counter-rim directional light for sculpted metallic edge highlights
+        this.rimLight = new THREE.DirectionalLight(0x56b4ff, 0.55);
+        this.rimLight.position.set(-140, 72, -170);
         this.scene.add(this.rimLight);
+
+        // Subtle warm bounce fill from opposite horizon to reveal fender contours in shadow
+        this.fillLight = new THREE.DirectionalLight(0xffcfa6, 0.28);
+        this.fillLight.position.set(120, 42, -140);
+        this.scene.add(this.fillLight);
     }
 
     initSkyDome() {
@@ -120,12 +125,13 @@ class SkyLightingEngine {
                         col = mix(uHorizonColor, uGroundColor, smoothstep(0.0, -0.25, h));
                     }
 
-                    // Atmospheric Mie scattering glow around sun
-                    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-                    float wideGlow = pow(sunDot, 5.0) * 0.35 * uSunGlow;
-                    float tightGlow = pow(sunDot, 42.0) * 0.65 * uSunGlow;
-                    float disc = smoothstep(0.9985, 0.9996, sunDot) * 1.4 * uSunGlow;
-                    col += uSunColor * (wideGlow + tightGlow + disc);
+                    // Atmospheric dual-lobe Rayleigh & Mie scattering glow around sun (NaN-safe pow base!)
+                    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0001);
+                    float horizonBelt = exp(-abs(h) * 8.5) * 0.22 * uSunGlow;
+                    float wideGlow = pow(sunDot, 4.0) * 0.42 * uSunGlow;
+                    float tightGlow = pow(sunDot, 48.0) * 0.78 * uSunGlow;
+                    float disc = smoothstep(0.9986, 0.9996, sunDot) * 1.65 * uSunGlow;
+                    col += uSunColor * (horizonBelt + wideGlow + tightGlow + disc);
 
                     gl_FragColor = vec4(col, 1.0);
                 }
@@ -138,7 +144,7 @@ class SkyLightingEngine {
     }
 
     initCelestialBodies() {
-        // Sun optical flare halo
+        // Sun optical flare halo + cinematic anamorphic lens streak
         const sunHaloMat = new THREE.SpriteMaterial({
             map: this.textures.radialGlow,
             color: 0xffe4b5,
@@ -146,11 +152,23 @@ class SkyLightingEngine {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             fog: false,
-            opacity: 0.75
+            opacity: 0.78
         });
         this.sunFlare = new THREE.Sprite(sunHaloMat);
-        this.sunFlare.scale.set(2200, 2200, 1);
+        this.sunFlare.scale.set(2400, 2400, 1);
         this.scene.add(this.sunFlare);
+
+        this.sunAnamorphic = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: this.textures.anamorphicFlare,
+            color: 0xffddb0,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            fog: false,
+            opacity: 0.65
+        }));
+        this.sunAnamorphic.scale.set(5200, 720, 1);
+        this.scene.add(this.sunAnamorphic);
 
         // Glowing Moon disc + halo
         const moonGroup = new THREE.Group();
@@ -282,62 +300,120 @@ class SkyLightingEngine {
             this.pmrem.compileEquirectangularShader();
 
             this.envScene = new THREE.Scene();
-            this.envSkyMat = new THREE.MeshBasicMaterial({ color: 0x7cb8e8, side: THREE.BackSide });
-            const envDome = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 12), this.envSkyMat);
+
+            // Procedural CanvasTexture Sky-Horizon-Ground IBL Dome using MeshBasicMaterial
+            // (MeshBasicMaterial natively handles Three.js r128 PMREM RGBE encoding with zero NaN!)
+            this.envCanvas = document.createElement('canvas');
+            this.envCanvas.width = 256;
+            this.envCanvas.height = 128;
+            this.envCtx = this.envCanvas.getContext('2d');
+            this.envTex = new THREE.CanvasTexture(this.envCanvas);
+            this.envTex.encoding = THREE.sRGBEncoding;
+
+            this.envSkyMat = new THREE.MeshBasicMaterial({
+                map: this.envTex,
+                side: THREE.BackSide
+            });
+            const envDome = new THREE.Mesh(new THREE.SphereGeometry(42, 24, 16), this.envSkyMat);
             this.envScene.add(envDome);
 
-            // Overhead specular light strips (makes hypercar paint look studio-photorealistic!)
+            // Brilliant Solar Specular Key Orb for clearcoat hotspot glint
             this.envSunOrb = new THREE.Mesh(
-                new THREE.SphereGeometry(5, 12, 12),
+                new THREE.SphereGeometry(5.5, 12, 12),
                 new THREE.MeshBasicMaterial({ color: 0xffffff })
             );
             this.envSunOrb.position.set(14, 22, 10);
             this.envScene.add(this.envSunOrb);
 
+            // Overhead Automotive Studio Softboxes (sharp specular ribbons across hood & roof!)
             this.envAccentA = new THREE.Mesh(
-                new THREE.BoxGeometry(26, 2, 4),
-                new THREE.MeshBasicMaterial({ color: 0x99e0ff })
+                new THREE.BoxGeometry(34, 1.4, 3.8),
+                new THREE.MeshBasicMaterial({ color: 0xd8f4ff })
             );
-            this.envAccentA.position.set(0, 18, -18);
+            this.envAccentA.position.set(0, 21, -15);
             this.envScene.add(this.envAccentA);
 
             this.envAccentB = new THREE.Mesh(
-                new THREE.BoxGeometry(26, 2, 4),
-                new THREE.MeshBasicMaterial({ color: 0xffd2a6 })
+                new THREE.BoxGeometry(34, 1.4, 3.8),
+                new THREE.MeshBasicMaterial({ color: 0xffe4c4 })
             );
-            this.envAccentB.position.set(0, 14, 20);
+            this.envAccentB.position.set(0, 17, 17);
             this.envScene.add(this.envAccentB);
 
-            const envFloor = new THREE.Mesh(
-                new THREE.PlaneGeometry(80, 80),
-                new THREE.MeshBasicMaterial({ color: 0x161a24 })
+            // Neon Horizon Ring strips (moody deep cyber reflections at dusk/night without horizon blowout!)
+            this.envNeonRingA = new THREE.Mesh(
+                new THREE.TorusGeometry(28, 0.55, 6, 36),
+                new THREE.MeshBasicMaterial({ color: 0x0077b6 })
             );
-            envFloor.rotation.x = -Math.PI / 2;
-            envFloor.position.y = -8;
-            this.envScene.add(envFloor);
+            this.envNeonRingA.rotation.x = Math.PI / 2;
+            this.envNeonRingA.position.y = 3.5;
+            this.envScene.add(this.envNeonRingA);
+
+            this.envNeonRingB = new THREE.Mesh(
+                new THREE.BoxGeometry(3, 12, 16),
+                new THREE.MeshBasicMaterial({ color: 0xb51763 })
+            );
+            this.envNeonRingB.position.set(-25, 8, 0);
+            this.envScene.add(this.envNeonRingB);
         } catch (e) {
             console.warn('PMREM IBL unavailable:', e);
         }
     }
 
     rebuildIBL(atm) {
-        if (!this.pmrem || !this.envScene) return;
+        if (!this.pmrem || !this.envScene || !this.envCtx) return;
         if (!PersistedSettings.glowEnabled) {
             this.scene.environment = null;
             return;
         }
-        this.envSkyMat.color.copy(atm.skyMid).lerp(atm.skyHorizon, 0.35);
-        this.envSunOrb.material.color.copy(atm.sunColor).multiplyScalar(1.4);
-        this.envSunOrb.position.copy(this.sunDir).multiplyScalar(25);
-        if (atm.nightFactor > 0.5) {
-            this.envAccentA.material.color.setHex(0x00d4ff);
-            this.envAccentB.material.color.setHex(0xff007f);
-        } else {
-            this.envAccentA.material.color.copy(atm.skyHorizon);
-            this.envAccentB.material.color.copy(atm.sunColor);
+
+        // Paint crisp spherical sky -> glowing horizon -> ground reflection gradient
+        const ctx = this.envCtx;
+        const grad = ctx.createLinearGradient(0, 0, 0, 128);
+        grad.addColorStop(0.00, '#' + atm.skyTop.getHexString());
+        grad.addColorStop(0.32, '#' + atm.skyMid.getHexString());
+        grad.addColorStop(0.48, '#' + atm.skyHorizon.getHexString());
+        grad.addColorStop(0.52, '#' + atm.skyHorizon.clone().lerp(new THREE.Color(0xffffff), 0.25).getHexString());
+        grad.addColorStop(0.58, '#' + atm.groundColor.clone().lerp(atm.skyHorizon, 0.25).getHexString());
+        grad.addColorStop(1.00, '#' + atm.groundColor.getHexString());
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 256, 128);
+
+        // Add soft velvety bokeh city neon glow orbs into the reflection map at dusk/night (zero blocky pixels!)
+        const nf = atm.nightFactor;
+        if (nf > 0.35) {
+            for (let i = 0; i < 10; i++) {
+                const cx = i * 25.6 + 12;
+                const cy = 58;
+                const rg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 14);
+                const col = i % 2 === 0 ? '0, 195, 255' : '235, 35, 130';
+                rg.addColorStop(0, `rgba(${col}, ${(nf * 0.65).toFixed(2)})`);
+                rg.addColorStop(1, `rgba(${col}, 0)`);
+                ctx.fillStyle = rg;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
+        this.envTex.needsUpdate = true;
+
+        this.envSunOrb.material.color.copy(atm.sunColor);
+        this.envSunOrb.position.copy(this.sunDir).multiplyScalar(26);
+
+        if (nf > 0.45) {
+            this.envAccentA.material.color.setHex(0x38e4ff);
+            this.envAccentB.material.color.setHex(0xff3d9a);
+            this.envNeonRingA.visible = true;
+            this.envNeonRingB.visible = true;
+        } else {
+            this.envAccentA.material.color.copy(atm.skyHorizon).lerp(new THREE.Color(0xffffff), 0.55);
+            this.envAccentB.material.color.copy(atm.sunColor).lerp(new THREE.Color(0xffffff), 0.4);
+            this.envNeonRingA.visible = false;
+            this.envNeonRingB.visible = false;
+        }
+
         if (this.envTarget) this.envTarget.dispose();
-        this.envTarget = this.pmrem.fromScene(this.envScene, 0.035);
+        this.envTarget = this.pmrem.fromScene(this.envScene, 0.03);
         this.scene.environment = this.envTarget.texture;
         this.lastEnvHour = atm.hour;
     }
@@ -399,11 +475,18 @@ class SkyLightingEngine {
             this.scene.fog.far = fogFar;
         }
 
-        // Celestial sprites
+        // Celestial sprites + cinematic anamorphic sun streak
         this.sunFlare.position.copy(this.sunDir).multiplyScalar(8200);
         this.sunFlare.material.color.copy(atm.sunColor);
-        this.sunFlare.material.opacity = sunAboveHorizon * (PersistedSettings.glowEnabled ? 0.85 : 0.4) * (weather === 'rain' ? 0.2 : 1.0);
+        this.sunFlare.material.opacity = sunAboveHorizon * (PersistedSettings.glowEnabled ? 0.88 : 0.35) * (weather === 'rain' ? 0.18 : 1.0);
         this.sunFlare.visible = sunAboveHorizon > 0.02;
+
+        if (this.sunAnamorphic) {
+            this.sunAnamorphic.position.copy(this.sunFlare.position);
+            this.sunAnamorphic.material.color.copy(atm.sunColor);
+            this.sunAnamorphic.material.opacity = sunAboveHorizon * (PersistedSettings.glowEnabled ? 0.72 : 0.0) * (weather === 'clear' ? 1.0 : 0.25);
+            this.sunAnamorphic.visible = PersistedSettings.glowEnabled && sunAboveHorizon > 0.02;
+        }
 
         this.moonGroup.position.copy(this.moonDir).multiplyScalar(8000);
         this.moonGroup.visible = atm.nightFactor > 0.2 && weather !== 'rain';
@@ -422,9 +505,13 @@ class SkyLightingEngine {
         this.hemiLight.groundColor.copy(atm.hemiGround);
         this.hemiLight.intensity = atm.hemiIntensity;
 
-        // Rim light shifts cool blue at night, warm bounce at golden hour
-        this.rimLight.color.setHex(atm.nightFactor > 0.5 ? 0x00c8ff : 0x8cc8ff);
-        this.rimLight.intensity = atm.nightFactor > 0.5 ? 0.6 : 0.35;
+        // Rim & bounce fill lights shift organically across day, golden hour, and neon night
+        this.rimLight.color.setHex(atm.nightFactor > 0.45 ? 0x00d8ff : 0x99d2ff);
+        this.rimLight.intensity = atm.nightFactor > 0.45 ? 0.78 : 0.45;
+        if (this.fillLight) {
+            this.fillLight.color.setHex(atm.nightFactor > 0.45 ? 0xff2a85 : 0xffd2a8);
+            this.fillLight.intensity = atm.nightFactor > 0.45 ? 0.42 : 0.28;
+        }
 
         // Exposure
         this.renderer.toneMappingExposure = atm.exposure * (PersistedSettings.glowEnabled ? 1.08 : 0.96);
