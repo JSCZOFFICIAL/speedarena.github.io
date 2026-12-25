@@ -2,765 +2,570 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>3D 極速無極限 - 能量競技場 Beta 3.0</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>3D 極速無極限 - 能量競技場 Beta 4.0</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;900&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <style>
-        /* 核心美學變量 */
-        :root {
-            --primary: #00d4ff;
-            --accent: #ff007f;
-            --warning: #ffcc00;
-            --bg-overlay: radial-gradient(circle at center, rgba(0,212,255,0.08) 0%, rgba(0,0,0,0.95) 100%);
-            --card-bg: rgba(15, 15, 15, 0.7);
-            --glass: rgba(255, 255, 255, 0.08);
-            --glass-active: rgba(255, 255, 255, 0.2);
-            --text-main: #ffffff;
-            --text-dim: #999999;
-            --card-border: rgba(0, 212, 255, 0.3);
-            --touch-bg: rgba(255, 255, 255, 0.1);
-        }
-
-        body.theme-light {
-            --bg-overlay: radial-gradient(circle at center, rgba(255,255,255,0.9) 0%, rgba(200,220,240,0.95) 100%);
-            --card-bg: rgba(255, 255, 255, 0.85);
-            --glass: rgba(0, 0, 0, 0.08); 
-            --glass-active: rgba(0, 0, 0, 0.15);
-            --text-main: #111111;
-            --text-dim: #555555;
-            --card-border: rgba(0, 212, 255, 0.5);
-            --touch-bg: rgba(0, 0, 0, 0.12);
-        }
-
-        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif; background: #000; color: var(--text-main); touch-action: none; transition: background 0.5s, color 0.5s; }
-        canvas { display: block; }
-        
-        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-        
-        /* 啟動畫面 */
-        #splash-screen {
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: #000; display: flex; flex-direction: column;
-            justify-content: center; align-items: center; z-index: 2000;
-            transition: opacity 0.8s ease-in-out; pointer-events: auto;
-        }
-        .splash-content { text-align: center; }
-        .splash-text { font-size: 1.1rem; font-weight: 300; letter-spacing: 6px; color: #777; opacity: 0; animation: fadeInOut 3s forwards; text-transform: uppercase; }
-        .splash-brand {
-            font-size: 2.2rem; font-weight: 900; color: #fff; margin-top: 12px;
-            opacity: 0; animation: fadeInOut 3s forwards; animation-delay: 0.2s;
-            text-shadow: 0 0 40px rgba(0,212,255,0.8);
-        }
-        @keyframes fadeInOut {
-            0% { opacity: 0; transform: translateY(15px) scale(0.95); }
-            25% { opacity: 1; transform: translateY(0) scale(1); }
-            75% { opacity: 1; transform: translateY(0) scale(1); }
-            100% { opacity: 0; transform: translateY(-15px) scale(1.05); }
-        }
-
-        /* 響應式優化: 加入 box-sizing 防止 padding 撐破畫面 */
-        .overlay { 
-            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
-            background: var(--bg-overlay); display: flex; flex-direction: column; 
-            justify-content: center; align-items: center; pointer-events: auto; z-index: 100;
-            backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
-            transition: opacity 0.5s ease-out, background 0.5s;
-        }
-        .menu-card { 
-            background: var(--card-bg); padding: 40px 30px; border-radius: 30px; 
-            box-shadow: 0 30px 60px rgba(0,0,0,0.4), inset 0 0 20px rgba(0,212,255,0.1); 
-            text-align: center; max-width: 600px; width: 90%; max-height: 95vh; 
-            overflow-y: auto; overflow-x: hidden; /* 加入 overflow-x 防止水平溢出 */
-            border: 1px solid var(--card-border); position: relative; box-sizing: border-box;
-            animation: cardEntrance 0.7s cubic-bezier(0.2, 1.2, 0.3, 1);
-       }
-
-        .menu-card::before {
-            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: linear-gradient(105deg, transparent 20%, rgba(255,255,255,0.05) 25%, transparent 30%);
-            background-size: 200% 100%; background-position: 100% 0;
-            pointer-events: none; border-radius: 30px; /* 配合卡片圓角 */
-            animation: sweepLight 6s infinite;
-      }
-
-        @keyframes sweepLight {
-            0% { background-position: 150% 0; }
-            20% { background-position: -50% 0; }
-            100% { background-position: -50% 0; }
-    }
-        
-        @keyframes cardEntrance {
-            from { opacity: 0; transform: scale(0.85) translateY(40px); filter: blur(10px); }
-            to { opacity: 1; transform: scale(1) translateY(0); filter: blur(0); }
-        }
-        
-        h1 { font-size: 3rem; margin: 0; color: var(--text-main); font-weight: 900; text-transform: uppercase; letter-spacing: -1px; line-height: 1.1; }
-        h1 span { color: var(--primary); text-shadow: 0 0 25px rgba(0,212,255,0.6); }
-        
-        .section-label { margin: 20px 0 10px; font-weight: 800; color: var(--text-dim); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 4px; }
-        .options-group { margin-bottom: 12px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-        
-        .btn { 
-            background: var(--glass); color: var(--text-main); border: 1px solid rgba(255,255,255,0.1); padding: 10px 20px; 
-            cursor: pointer; border-radius: 12px; transition: all 0.3s; font-size: 0.85rem; font-weight: 600;
-        }
-        .btn:hover { background: var(--glass-active); transform: translateY(-3px); border-color: var(--primary); box-shadow: 0 5px 15px rgba(0,212,255,0.2); }
-        .btn.active { background: var(--primary); color: #000; font-weight: 800; border-color: #fff; box-shadow: 0 8px 25px rgba(0,212,255,0.5); transform: translateY(-2px); }
-        
-        .color-dot { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.2); cursor: pointer; transition: 0.3s; }
-        .color-dot.active { border-color: #fff; transform: scale(1.3); box-shadow: 0 0 20px var(--primary), inset 0 0 10px rgba(255,255,255,0.5); }
-        
-        .start-btn { 
-            background: var(--text-main); color: var(--card-bg); padding: 15px 50px; font-size: 1.2rem; 
-            border: none; border-radius: 100px; cursor: pointer; margin-top: 25px; font-weight: 900; 
-            transition: all 0.3s; letter-spacing: 2px; animation: pulseGlow 2s infinite alternate; 
-        }
-        .start-btn:hover { background: var(--primary); color: #000; transform: translateY(-4px) scale(1.05); animation: none; box-shadow: 0 15px 40px rgba(0,212,255,0.6); }
-        @keyframes pulseGlow { 0% { box-shadow: 0 0 10px rgba(255,255,255,0.1); } 100% { box-shadow: 0 0 25px rgba(255,255,255,0.5); } }
-
-        .version-tag { position: absolute; bottom: 15px; right: 25px; font-size: 0.75rem; color: var(--primary); font-weight: 900; opacity: 0.8; letter-spacing: 1px; }
-
-        /* 針對小螢幕與手機橫向的 RWD 微調 */
-        @media (max-width: 400px), (max-height: 650px) {
-            .menu-card { padding: 20px; }
-            h1 { font-size: 2.2rem; }
-            .section-label { margin: 12px 0 8px; }
-            .start-btn { padding: 12px 40px; font-size: 1.1rem; margin-top: 15px; }
-        }
-
-        #settings-overlay { display: none; z-index: 1200; }
-        .setting-row { margin-bottom: 22px; width: 100%; }
-        .setting-row label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 10px; text-transform: uppercase; text-align: left; font-weight: 700; }
-        .slider-container { display: flex; align-items: center; width: 100%; }
-        input[type="range"] { flex: 1; -webkit-appearance: none; background: var(--glass); height: 8px; border-radius: 10px; outline: none; border: 1px solid rgba(255,255,255,0.1); }
-        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; background: var(--primary); border-radius: 50%; cursor: pointer; border: 4px solid #fff; box-shadow: 0 4px 10px rgba(0,0,0,0.4); transition: 0.2s; }
-
-        .hud-element { opacity: 0; pointer-events: none; position: absolute; transition: opacity 0.6s ease-out, transform 0.8s cubic-bezier(0.2, 1, 0.3, 1); }
-        .hud-element.show { opacity: 1; transform: translate(0, 0) scale(1) !important; }
-
-        .radar { top: 25px; left: 25px; width: 150px; height: 150px; background: rgba(0,0,0,0.6); border: 2px solid rgba(255,255,255,0.1); border-radius: 50%; overflow: hidden; backdrop-filter: blur(15px); box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,212,255,0.1); transform: scale(0.5); }
-        .compass { top: 25px; right: 25px; width: 60px; height: 60px; transform: translateY(-50px); }
-
-        body.pc-mode:not(.mode-1p) .p1-radar { top: 25px; left: 25px; }
-        body.pc-mode:not(.mode-1p) .p1-compass { top: 25px; left: calc(50% - 80px); right: auto; }
-        body.pc-mode:not(.mode-1p) .p2-radar { top: 25px; right: 25px; left: auto; }
-        body.pc-mode:not(.mode-1p) .p2-compass { top: 25px; right: calc(50% - 80px); left: auto; }
-
-        .player-hud { bottom: 35px; display: flex; flex-direction: column; gap: 10px; transform: translateY(80px); }
-        .p1-hud { left: 40px; }
-        .p2-hud { right: 40px; text-align: right; }
-        
-        .panel { background: rgba(0,0,0,0.65); padding: 12px 20px; border-radius: 15px; backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-        .speed-val { font-size: 2.8rem; font-weight: 900; color: var(--primary); line-height: 0.9; font-variant-numeric: tabular-nums; text-shadow: 0 0 15px rgba(0,212,255,0.4); }
-        .obj-count { font-size: 1.6rem; font-weight: 900; color: var(--accent); text-shadow: 0 0 15px rgba(255,0,127,0.4); }
-
-        .compass svg { width: 100%; height: 100%; filter: drop-shadow(0 0 15px var(--accent)); }
-        
-        .radar-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -50%); transition: left 0.1s, top 0.1s; }
-        .radar-dot.self { background: var(--primary); z-index: 5; box-shadow: 0 0 10px var(--primary); border: 2px solid #fff; }
-        .radar-dot.other { background: var(--accent); z-index: 4; border: 1px solid #fff; }
-        .radar-dot.target { background: #fff; z-index: 3; }
-        .radar-dot.target::after { content: ''; position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; border-radius: 50%; border: 2px solid #fff; animation: radarRipple 1.5s infinite ease-out; }
-        @keyframes radarRipple { 0% { transform: scale(0.5); opacity: 1; } 100% { transform: scale(3); opacity: 0; } }
-
-        .icon-btn { position: absolute; top: 25px; width: 45px; height: 45px; background: rgba(0,0,0,0.6); border-radius: 12px; display: flex; justify-content: center; align-items: center; cursor: pointer; pointer-events: auto; border: 1px solid rgba(255,255,255,0.1); z-index: 800; font-size: 1.2rem; transform: translateY(-50px); backdrop-filter: blur(10px); }
-        .icon-btn:hover { background: rgba(255,255,255,0.1); border-color: var(--primary); transform: translateY(-3px) !important; }
-        #audio-btn { left: calc(50% - 55px); }
-        #settings-btn { left: calc(50% + 10px); }
-
-        body.pe-mode .radar { width: 110px; height: 110px; top: 15px; left: 15px; }
-        body.pe-mode .compass { width: 45px; height: 45px; top: 15px; right: 15px; left: auto; }
-        body.pe-mode .player-hud { bottom: auto; top: 140px; }
-        body.pe-mode .p1-hud { left: 15px; }
-        body.pe-mode .p2-hud { right: 15px; }
-        body.pe-mode .icon-btn { top: auto; bottom: 180px; width: 40px; height: 40px; }
-        
-        .mobile-controls-wrapper { position: absolute; bottom: 20px; width: 100%; height: 140px; display: none; justify-content: space-between; padding: 0 10px; box-sizing: border-box; z-index: 500; transform: translateY(100px); pointer-events: none; }
-        .ctrl-group { display: flex; gap: 8px; align-items: flex-end; pointer-events: auto; }
-        .touch-btn { width: 55px; height: 55px; background: var(--touch-bg); border: 1px solid rgba(255,255,255,0.15); border-radius: 15px; display: flex; justify-content: center; align-items: center; font-weight: 900; font-size: 1.1rem; color: var(--text-main); user-select: none; -webkit-tap-highlight-color: transparent; backdrop-filter: blur(15px); transition: 0.1s; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
-        .touch-btn:active { background: var(--primary); color: #000; transform: scale(0.85); box-shadow: 0 0 30px var(--primary); border-color: #fff; }
-        .touch-btn.accel { background: rgba(0,212,255,0.15); height: 75px; width: 75px; border-color: var(--primary); }
-
-        body.mode-1p .ctrl-p2 { display: none !important; }
-        body.mode-1p .mobile-controls-wrapper { justify-content: space-around; padding: 0 20px; }
-
-        #warning-box { position: absolute; top: 35%; left: 50%; transform: translate(-50%, -50%) scale(0.5); background: rgba(255, 0, 50, 0.9); color: white; padding: 15px 30px; border-radius: 20px; font-weight: 900; display: none; z-index: 1000; border: 3px solid white; text-align: center; box-shadow: 0 0 50px rgba(255,0,0,0.8); opacity: 0; transition: all 0.3s cubic-bezier(0.2, 1.5, 0.5, 1); }
-        #warning-box.show-warn { display: block; opacity: 1; transform: translate(-50%, -50%) scale(1); animation: shake 0.4s infinite; }
-        @keyframes shake { 0%, 100% { transform: translate(-50%, -50%) rotate(0deg); } 25% { transform: translate(-52%, -50%) rotate(-2deg); } 75% { transform: translate(-48%, -50%) rotate(2deg); } }
-        
-        .esc-tip { left: 50%; margin-left: -70px; font-size: 0.8rem; color: var(--text-dim); top: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 2px; transform: translateY(-30px); background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 10px; }
-        
-        /* 中間分隔線，現在會依據切割方向自動旋轉 */
-        .divider { left: 50%; top: 0; width: 3px; height: 100%; background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.5), transparent); transform: translateX(-50%); display: none; opacity: 0; transition: opacity 1s, transform 0.3s; }
-        .divider.horizontal { left: 0; top: 50%; width: 100%; height: 3px; background: linear-gradient(to right, transparent, rgba(255,255,255,0.5), transparent); transform: translateY(-50%); }
-    </style>
+    <link rel="stylesheet" href="style.css">
 </head>
-<body class="pc-mode mode-1p">
+<body class="pc-mode mode-1p theme-day">
+
+<!-- 動態極速速度線與氮氣視覺特效層 -->
+<div id="speed-lines-fx"></div>
 
 <div id="ui-layer">
-    <!-- 啟動畫面 -->
+
+    <!-- 啟動畫面 Splash Screen -->
     <div id="splash-screen">
+        <div class="splash-rings"></div>
         <div class="splash-content">
-            <div class="splash-text">NEXT-GEN RENDERING ENABLED</div>
-            <div class="splash-brand">SPEED ARENA Beta 3.0</div>
+            <div class="splash-kicker">PHOTOREALISTIC PBR ENGINE · DYNAMIC SKY & IBL</div>
+            <div class="splash-brand">SPEED <span>ARENA</span></div>
+            <div class="splash-version-pill">BETA 4.0</div>
+            <div class="splash-progress-track">
+                <div id="splash-progress-fill"></div>
+            </div>
+            <div id="splash-status" class="splash-status">INITIALIZING GRAPHICS ENGINE...</div>
         </div>
     </div>
 
-    <!-- 主選單 -->
-    <div id="start-menu" class="overlay" style="display: none; opacity: 0;">
-        <div class="menu-card">
-            <h1>SPEED <span>ARENA</span></h1>
-            <p style="color: var(--text-dim); font-size: 0.85rem; margin-top:5px; font-weight: 600;">PHYSICALLY BASED RENDERING | DYNAMIC SHADOWS</p>
-            
-            <div class="section-label">RACE MODE</div>
-            <div class="options-group">
-                <button class="btn active" id="mode-1p" onclick="setMode(1)">人機競速</button>
-                <button class="btn" id="mode-2p" onclick="setMode(2)">雙人對決</button>
-                <button class="btn" id="mode-spec" onclick="setMode(3)">巔峰觀賽</button>
+    <!-- 主選單 (開放式 3D 實景超跑展示廳，隨時間自動變換日夜光影) -->
+    <div id="start-menu" class="home-shell" style="display: none;">
+        <!-- 頂部導覽列 -->
+        <header class="home-topbar">
+            <div class="brand-cluster">
+                <div class="brand-title">SPEED <span>ARENA</span></div>
+                <div class="brand-sub">NEXT-GEN HYPERCAR RACING · <strong class="ver-badge">BETA 4.0</strong></div>
             </div>
 
-            <div style="display: flex; justify-content: center; gap: 40px; margin-top: 10px; flex-wrap: wrap;">
+            <div class="home-top-actions">
+                <button type="button" class="sky-pill" id="sky-time-badge" onclick="cycleQuickTime()" title="點擊快速切換日夜時刻，或在系統設定細調">
+                    ☀️ 12:00 · 正午烈陽
+                </button>
+                <button type="button" class="glass-icon-btn" onclick="openSettings('env')" title="日夜與環境設定">🌗</button>
+                <button type="button" class="glass-icon-btn" onclick="openSettings('env')" title="系統設定">⚙️</button>
+            </div>
+        </header>
+
+        <!-- 左側玻璃擬態控制台 (保留大面積右側視野欣賞 3D 擬真超跑與天空光影) -->
+        <main class="home-dock">
+            <div class="dock-card">
+                <div class="dock-header">
+                    <span class="dock-eyebrow">GARAGE & LAUNCH DECK</span>
+                    <span class="dock-live-dot">● LIVE 3D</span>
+                </div>
+
+                <div class="section-label">競速模式 RACE MODE</div>
+                <div class="options-group seg-3">
+                    <button type="button" class="btn active" id="mode-1p" onclick="setMode(1)">人機競速</button>
+                    <button type="button" class="btn" id="mode-2p" onclick="setMode(2)">雙人對決</button>
+                    <button type="button" class="btn" id="mode-spec" onclick="setMode(3)">巔峰觀賽</button>
+                </div>
+
+                <div class="color-grid">
+                    <div class="color-col">
+                        <div class="section-label">P1 超跑塗裝</div>
+                        <div class="options-group color-row" id="p1-colors"></div>
+                    </div>
+                    <div class="color-col">
+                        <div class="section-label" id="p2-label">AI 勁敵塗裝</div>
+                        <div class="options-group color-row" id="p2-colors"></div>
+                    </div>
+                </div>
+
+                <div class="section-label">烤漆質感 PAINT FINISH</div>
+                <div class="options-group seg-4" id="finish-opts">
+                    <button type="button" class="btn active" data-finish="metallic" onclick="setPaintFinish('metallic')">金屬烤漆</button>
+                    <button type="button" class="btn" data-finish="pearlescent" onclick="setPaintFinish('pearlescent')">珍珠變色</button>
+                    <button type="button" class="btn" data-finish="matte" onclick="setPaintFinish('matte')">消光戰術</button>
+                    <button type="button" class="btn" data-finish="chrome" onclick="setPaintFinish('chrome')">鏡面電鍍</button>
+                </div>
+
+                <div class="section-label">能量核心目標 GOAL TARGET</div>
+                <div class="options-group seg-3" id="diff-opts">
+                    <button type="button" class="btn" data-goal="5" onclick="setGoal(5)">5 核心</button>
+                    <button type="button" class="btn active" data-goal="10" onclick="setGoal(10)">10 核心</button>
+                    <button type="button" class="btn" data-goal="20" onclick="setGoal(20)">20 核心</button>
+                </div>
+
+                <div class="launch-actions">
+                    <button type="button" class="start-btn" onclick="startGame()">
+                        <span class="start-btn-main">ENTER ARENA</span>
+                        <span class="start-btn-sub">啟動極速引擎</span>
+                    </button>
+                    <button type="button" class="secondary-btn" onclick="openSettings('env')">
+                        ⚙️ 完整系統設定（日夜 · 光影 · 視角 · 音效）
+                    </button>
+                </div>
+
+                <div class="controls-legend">
+                    <span><kbd>WASD</kbd> 駕駛</span>
+                    <span><kbd>SHIFT</kbd> / <kbd>SPACE</kbd> 氮氣</span>
+                    <span><kbd>C</kbd> 視角</span>
+                    <span><kbd>ESC</kbd> 返回</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- 右下角實景資訊徽章 -->
+        <div class="showcase-corner-badge">
+            <div class="sc-title">HYPERION V10 PROTOTYPE</div>
+            <div class="sc-specs">CLEARCOAT PBR · ACTIVE AERO · DYNAMIC IBL · BETA 4.0</div>
+        </div>
+    </div>
+
+    <!-- 多分頁 AAA 系統設定視窗 -->
+    <div id="settings-overlay" class="modal-backdrop" style="display: none;" onclick="if(event.target === this) closeSettings()">
+        <div class="settings-modal">
+            <div class="settings-header">
                 <div>
-                    <div class="section-label">P1 NEON</div>
-                    <div class="options-group" id="p1-colors"></div>
+                    <div class="settings-kicker">SYSTEM CONFIGURATION</div>
+                    <h2>系統設定 <span>BETA 4.0</span></h2>
                 </div>
-                <div>
-                    <div class="section-label" id="p2-label">P2/AI NEON</div>
-                    <div class="options-group" id="p2-colors"></div>
+                <button type="button" class="close-x-btn" onclick="closeSettings()" aria-label="關閉設定">✕</button>
+            </div>
+
+            <div class="settings-tabs">
+                <button type="button" class="settings-tab-btn active" data-tab="env" onclick="switchSettingsTab('env')">🌗 環境與時間</button>
+                <button type="button" class="settings-tab-btn" data-tab="gfx" onclick="switchSettingsTab('gfx')">✨ 畫面與光影</button>
+                <button type="button" class="settings-tab-btn" data-tab="ctrl" onclick="switchSettingsTab('ctrl')">🎮 操控與視角</button>
+                <button type="button" class="settings-tab-btn" data-tab="audio" onclick="switchSettingsTab('audio')">🔊 音效設定</button>
+            </div>
+
+            <div class="settings-body">
+                <!-- TAB 1: 環境與日夜時間 -->
+                <div class="settings-pane active" id="pane-env">
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>時間系統模式 TIME MODE</label>
+                            <span class="setting-hint">預設自動同步您當前的真實日夜時刻</span>
+                        </div>
+                        <div class="options-group seg-3">
+                            <button type="button" class="btn active" data-timemode="auto" onclick="setTimeMode('auto')">🌐 自動同步</button>
+                            <button type="button" class="btn" data-timemode="cycle" onclick="setTimeMode('cycle')">🔄 動態流逝</button>
+                            <button type="button" class="btn" data-timemode="manual" onclick="setTimeMode('manual')">🎛️ 手動指定</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>時刻微調 TIME OF DAY (00:00 – 24:00)</label>
+                            <span class="val-pill" id="time-slider-value">12:00 (正午烈陽)</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="time-slider" min="0" max="24" step="0.05" value="12" oninput="setManualHour(this.value)">
+                        </div>
+                        <div class="options-group seg-4" style="margin-top: 10px;">
+                            <button type="button" class="btn btn-sm" onclick="setTimePreset(6.2)">🌅 破曉 06:12</button>
+                            <button type="button" class="btn btn-sm" onclick="setTimePreset(12.5)">☀️ 正午 12:30</button>
+                            <button type="button" class="btn btn-sm" onclick="setTimePreset(17.8)">🌇 黃昏 17:48</button>
+                            <button type="button" class="btn btn-sm" onclick="setTimePreset(22.5)">🌙 深夜 22:30</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>大氣天氣氛圍 WEATHER</label>
+                            <span class="setting-hint">雨夜模式啟動濕滑路面鏡面反射</span>
+                        </div>
+                        <div class="options-group seg-3">
+                            <button type="button" class="btn active" data-weather="clear" onclick="setWeather('clear')">☀️ 晴朗通透</button>
+                            <button type="button" class="btn" data-weather="mist" onclick="setWeather('mist')">🌫️ 晨霧氛圍</button>
+                            <button type="button" class="btn" data-weather="rain" onclick="setWeather('rain')">🌧️ 雨夜霓虹</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>首頁與介面明暗主題 UI THEME</label>
+                            <span class="setting-hint">可自動跟隨日夜切換明亮與暗黑</span>
+                        </div>
+                        <div class="options-group seg-3">
+                            <button type="button" class="btn active" data-uitheme="auto" onclick="setUITheme('auto')">🌓 隨時間自動</button>
+                            <button type="button" class="btn" data-uitheme="light" onclick="setUITheme('light')">☀️ 鎖定明亮</button>
+                            <button type="button" class="btn" data-uitheme="dark" onclick="setUITheme('dark')">🌙 鎖定深色</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: 畫面與光影 -->
+                <div class="settings-pane" id="pane-gfx">
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>畫質一鍵預設 GRAPHICS PRESET</label>
+                        </div>
+                        <div class="options-group seg-4">
+                            <button type="button" class="btn" data-graphics="low" onclick="setGraphicsPreset('low')">流暢</button>
+                            <button type="button" class="btn" data-graphics="medium" onclick="setGraphicsPreset('medium')">標準</button>
+                            <button type="button" class="btn active" data-graphics="high" onclick="setGraphicsPreset('high')">極致</button>
+                            <button type="button" class="btn" data-graphics="ultra" onclick="setGraphicsPreset('ultra')">電影級</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>即時光影與陰影 SHADOW QUALITY</label>
+                        </div>
+                        <div class="options-group seg-3">
+                            <button type="button" class="btn" data-shadow="off" onclick="setShadowQuality('off')">關閉</button>
+                            <button type="button" class="btn" data-shadow="med" onclick="setShadowQuality('med')">標準 1024</button>
+                            <button type="button" class="btn active" data-shadow="high" onclick="setShadowQuality('high')">高清軟陰影 2048</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>渲染解析度倍率 RENDER SCALE</label>
+                        </div>
+                        <div class="options-group seg-4">
+                            <button type="button" class="btn" data-scale="0.75" onclick="setRenderScale('0.75')">0.75x</button>
+                            <button type="button" class="btn" data-scale="1.0" onclick="setRenderScale('1.0')">1.0x</button>
+                            <button type="button" class="btn" data-scale="1.5" onclick="setRenderScale('1.5')">1.5x</button>
+                            <button type="button" class="btn active" data-scale="auto" onclick="setRenderScale('auto')">Auto</button>
+                        </div>
+                    </div>
+
+                    <div class="toggle-grid">
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">IBL 反射與光暈特效</div>
+                                <div class="toggle-desc">車漆環境反射、體積光束與霓虹光暈</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill active" id="toggle-glow" onclick="toggleSettingBool('glowEnabled')">開啟 ON</button>
+                        </div>
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">3D 粒子與雨霧特效</div>
+                                <div class="toggle-desc">飄移白煙、氮氣火花、核心衝擊波</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill active" id="toggle-particles" onclick="toggleSettingBool('particlesEnabled')">開啟 ON</button>
+                        </div>
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">極速動態線與鏡頭震動</div>
+                                <div class="toggle-desc">高時速速度線、氮氣加速衝擊感</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill active" id="toggle-speedfx" onclick="toggleSettingBool('speedFxEnabled')">開啟 ON</button>
+                        </div>
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">顯示即時 FPS 效能監測</div>
+                                <div class="toggle-desc">於右上角顯示目前渲染幀率</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill" id="toggle-fps" onclick="toggleSettingBool('showFps')">關閉 OFF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: 操控與視角 -->
+                <div class="settings-pane" id="pane-ctrl">
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>駕駛視角模式 CAMERA VIEW (遊戲中按 C 快速切換)</label>
+                        </div>
+                        <div class="options-group seg-4">
+                            <button type="button" class="btn active" data-camera="chase" onclick="setCameraMode('chase')">動態追尾</button>
+                            <button type="button" class="btn" data-camera="far" onclick="setCameraMode('far')">遠景廣角</button>
+                            <button type="button" class="btn" data-camera="hood" onclick="setCameraMode('hood')">引擎蓋</button>
+                            <button type="button" class="btn" data-camera="dynamic" onclick="setCameraMode('dynamic')">電影動態</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>基礎鏡頭視野 BASE FOV</label>
+                            <span class="val-pill" id="val-fov">68°</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="slider-fov" min="55" max="92" step="1" value="68" oninput="updateRangeSetting('baseFov', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>AI 對手難度 AI DIFFICULTY</label>
+                        </div>
+                        <div class="options-group seg-4">
+                            <button type="button" class="btn" data-aidiff="easy" onclick="setAIDifficulty('easy')">休閒</button>
+                            <button type="button" class="btn active" data-aidiff="normal" onclick="setAIDifficulty('normal')">標準</button>
+                            <button type="button" class="btn" data-aidiff="pro" onclick="setAIDifficulty('pro')">專家</button>
+                            <button type="button" class="btn" data-aidiff="legend" onclick="setAIDifficulty('legend')">傳奇</button>
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>轉向靈敏度 STEERING SENSITIVITY</label>
+                            <span class="val-pill" id="val-steer">1.00x</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="slider-steer" min="0.55" max="1.6" step="0.05" value="1.0" oninput="updateRangeSetting('steerSensitivity', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="toggle-grid">
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">飄移穩定輔助 DRIFT ASSIST</div>
+                                <div class="toggle-desc">高速過彎自動抑制過度甩尾</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill active" id="toggle-drift" onclick="toggleSettingBool('driftAssist')">開啟 ON</button>
+                        </div>
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">時速顯示單位 SPEED UNIT</div>
+                                <div class="toggle-desc">公制 KM/H 或英制 MPH</div>
+                            </div>
+                            <div class="options-group" style="margin:0;">
+                                <button type="button" class="btn btn-sm active" data-unit="kmh" onclick="setSpeedUnit('kmh')">KM/H</button>
+                                <button type="button" class="btn btn-sm" data-unit="mph" onclick="setSpeedUnit('mph')">MPH</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: 音效設定 -->
+                <div class="settings-pane" id="pane-audio">
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>主音量 MASTER VOLUME</label>
+                            <span class="val-pill" id="val-master">78%</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="vol-master" min="0" max="1" step="0.01" value="0.78" oninput="updateRangeSetting('master', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>V10 引擎與渦輪音效 ENGINE</label>
+                            <span class="val-pill" id="val-engine">52%</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="vol-engine" min="0" max="1" step="0.01" value="0.52" oninput="updateRangeSetting('engine', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>電子合成背景音樂 BGM</label>
+                            <span class="val-pill" id="val-bgm">34%</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="vol-bgm" min="0" max="1" step="0.01" value="0.34" oninput="updateRangeSetting('bgm', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="setting-row">
+                        <div class="setting-label-bar">
+                            <label>核心吸收與介面特效音 SFX</label>
+                            <span class="val-pill" id="val-sfx">65%</span>
+                        </div>
+                        <div class="slider-container">
+                            <input type="range" id="vol-sfx" min="0" max="1" step="0.01" value="0.65" oninput="updateRangeSetting('sfx', this.value)">
+                        </div>
+                    </div>
+
+                    <div class="toggle-grid">
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">靜音開關 MUTE</div>
+                                <div class="toggle-desc">快速靜音全部遊戲音訊</div>
+                            </div>
+                            <button type="button" class="btn toggle-pill" id="btn-mute-setting" onclick="toggleMute()">聲音正常 ACTIVE</button>
+                        </div>
+                        <div class="toggle-card">
+                            <div>
+                                <div class="toggle-title">重置系統設定</div>
+                                <div class="toggle-desc">將時間、光影、視角與音效恢復預設</div>
+                            </div>
+                            <button type="button" class="btn btn-danger" onclick="resetAllSettings()">恢復預設</button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <div class="section-label">GOAL TARGET</div>
-            <div class="options-group" id="diff-opts">
-                <button class="btn" onclick="setGoal(5)">5 核心</button>
-                <button class="btn active" onclick="setGoal(10)">10 核心</button>
-                <button class="btn" onclick="setGoal(20)">20 核心</button>
+            <div class="settings-footer">
+                <span class="settings-footer-note">所有變更即時套用並自動儲存</span>
+                <button type="button" class="apply-btn" onclick="closeSettings()">完成並返回</button>
             </div>
-
-            <button class="start-btn" onclick="startGame()">ENTER WORLD</button>
-            <div style="margin-top:15px;"><button class="btn" style="padding: 8px 25px; font-size: 0.75rem; opacity: 0.7;" onclick="openSettings()">系統設定</button></div>
-            
-            <!-- 版本號全部統一 -->
-            <div class="version-tag">Beta 3.0</div>
         </div>
     </div>
 
-    <!-- 設定視窗 -->
-    <div id="settings-overlay" class="overlay">
-        <div class="menu-card settings-card">
-            <h2 style="margin-top:0; letter-spacing: 5px; font-weight: 900; color: var(--primary);">SETTINGS</h2>
-            
-            <div class="setting-row">
-                <label>介面主題 Theme</label>
-                <div class="options-group">
-                    <button class="btn active" id="theme-dark-btn" onclick="setTheme('dark')">深色霓虹</button>
-                    <button class="btn" id="theme-light-btn" onclick="setTheme('light')">清爽明亮</button>
-                </div>
-            </div>
+    <!-- 比賽中頂部功能區 -->
+    <div id="top-bar" class="hud-element">
+        <div class="race-timer-pill" id="race-timer">00:00.00</div>
+        <button type="button" class="icon-btn" onclick="cycleCameraMode()" title="切換視角 (C)">🎥</button>
+        <button type="button" class="icon-btn" id="audio-btn" onclick="toggleMute()" title="靜音切換">🔊</button>
+        <button type="button" class="icon-btn" id="settings-btn" onclick="openSettings()" title="系統設定">⚙️</button>
+        <button type="button" class="icon-btn" onclick="returnToMenu()" title="返回中樞 (ESC)">🏠</button>
+    </div>
 
-            <div class="setting-row">
-                <label>主音量 Master</label>
-                <div class="slider-container"><input type="range" id="vol-master" min="0" max="1" step="0.01" value="0.8" oninput="updateAudioSettings()"></div>
+    <!-- FPS 監測與 Toast 通知 -->
+    <div id="fps-counter" style="display: none;">60 FPS</div>
+    <div id="hud-toast"></div>
+
+    <!-- 倒數計時 3-2-1-GO! -->
+    <div id="countdown-overlay">
+        <div id="countdown-number">3</div>
+    </div>
+
+    <!-- 結算畫面 Victory Telemetry -->
+    <div id="win-screen" class="modal-backdrop" style="display: none;">
+        <div class="win-card">
+            <div class="win-kicker">RACE TELEMETRY · BETA 4.0</div>
+            <h1 id="win-title">VICTORY</h1>
+            <div class="win-rank-row">
+                <div class="rank-badge" id="win-rank">S</div>
+                <div class="rank-caption">PERFORMANCE GRADE</div>
             </div>
-            <div class="setting-row">
-                <label>引擎音效 Engine</label>
-                <div class="slider-container"><input type="range" id="vol-engine" min="0" max="1" step="0.01" value="0.5" oninput="updateAudioSettings()"></div>
+            <div class="win-stats-grid">
+                <div class="stat-box"><span>競速總耗時</span><strong id="win-stat-time">00:00.00</strong></div>
+                <div class="stat-box"><span>P1 最高極速</span><strong id="win-stat-speed">0 KM/H</strong></div>
+                <div class="stat-box"><span>P1 能量核心</span><strong id="win-stat-p1">0 / 10</strong></div>
+                <div class="stat-box"><span>對手 / AI 核心</span><strong id="win-stat-p2">0 / 10</strong></div>
             </div>
-            <div class="setting-row">
-                <label>環境音樂 BGM</label>
-                <div class="slider-container"><input type="range" id="vol-bgm" min="0" max="1" step="0.01" value="0.3" oninput="updateAudioSettings()"></div>
+            <div class="win-actions">
+                <button type="button" class="start-btn" onclick="restartRace()">再來一局 PLAY AGAIN</button>
+                <button type="button" class="secondary-btn" onclick="returnToMenu()">返回展示中樞</button>
             </div>
-            
-            <button class="start-btn" style="padding:15px 50px; font-size:1.1rem; margin-top:15px; animation: none;" onclick="closeSettings()">套用設定</button>
         </div>
     </div>
 
-    <!-- 頂部功能區 -->
-    <div id="audio-btn" class="icon-btn hud-element" onclick="toggleMute()">🔊</div>
-    <div id="settings-btn" class="icon-btn hud-element" onclick="openSettings()">⚙️</div>
-
-    <!-- 結算畫面 -->
-    <div id="win-screen" class="overlay" style="display: none;">
-        <div class="menu-card">
-            <h1 id="win-title">RACE FINISHED</h1>
-            <p id="win-msg" style="margin: 30px 0; font-size: 1.2rem; white-space: pre-wrap; line-height: 1.8; color: var(--text-main); font-weight: 600;"></p>
-            <button class="start-btn" onclick="returnToMenu()">返回中樞</button>
-        </div>
+    <!-- 羅盤方向指示器 + 距離 -->
+    <div id="p1-nav" class="compass p1-compass hud-element">
+        <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4" opacity="0.35" />
+            <path d="M50 8 L66 48 L50 39 L34 48 Z" id="p1-arrow-path" fill="#00d4ff" />
+        </svg>
+        <div class="compass-dist" id="p1-target-dist">0m</div>
+    </div>
+    <div id="p2-nav" class="compass p2-compass hud-element">
+        <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4" opacity="0.35" />
+            <path d="M50 8 L66 48 L50 39 L34 48 Z" id="p2-arrow-path" fill="#ff1744" />
+        </svg>
+        <div class="compass-dist" id="p2-target-dist">0m</div>
     </div>
 
-    <!-- HUD 核心元素 -->
-    <div id="p1-nav" class="compass p1-compass hud-element"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2" opacity="0.2" /><path d="M50 10 L65 45 L50 38 L35 45 Z" id="p1-arrow-path" /></svg></div>
-    <div id="p2-nav" class="compass p2-compass hud-element"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="2" opacity="0.2" /><path d="M50 10 L65 45 L50 38 L35 45 Z" id="p2-arrow-path" /></svg></div>
+    <!-- 戰術雷達 -->
+    <div id="p1-radar-ui" class="radar p1-radar hud-element">
+        <div class="radar-sweep"></div>
+        <div id="p1-radar-target" class="radar-dot target"></div>
+        <div id="p1-radar-other" class="radar-dot other"></div>
+        <div id="p1-radar-self" class="radar-dot self"></div>
+    </div>
+    <div id="p2-radar-ui" class="radar p2-radar hud-element">
+        <div class="radar-sweep"></div>
+        <div id="p2-radar-target" class="radar-dot target"></div>
+        <div id="p2-radar-other" class="radar-dot other"></div>
+        <div id="p2-radar-self" class="radar-dot self"></div>
+    </div>
 
-    <div id="p1-radar-ui" class="radar p1-radar hud-element"><div id="p1-radar-target" class="radar-dot target"></div><div id="p1-radar-other" class="radar-dot other"></div><div id="p1-radar-self" class="radar-dot self"></div></div>
-    <div id="p2-radar-ui" class="radar p2-radar hud-element"><div id="p2-radar-target" class="radar-dot target"></div><div id="p2-radar-other" class="radar-dot other"></div><div id="p2-radar-self" class="radar-dot self"></div></div>
-
+    <!-- P1 現代賽車數位儀表群組 -->
     <div id="p1-hud" class="player-hud p1-hud hud-element">
-        <div class="panel"><div class="speed-val" id="p1-speed">0</div><div style="font-size:0.65rem; opacity:0.8; font-weight: 800; letter-spacing: 2px;">KM/H</div></div>
-        <div class="panel"><div class="obj-count"><span id="p1-collected">0</span> / <span id="p1-total">10</span></div></div>
+        <div class="tacho-panel">
+            <svg class="tacho-svg" viewBox="0 0 120 120">
+                <circle class="tacho-track" cx="60" cy="60" r="48" />
+                <circle class="tacho-arc" id="p1-rpm-arc" cx="60" cy="60" r="48" />
+            </svg>
+            <div class="tacho-center">
+                <div class="gear-pill" id="p1-gear">1</div>
+                <div class="speed-val" id="p1-speed">0</div>
+                <div class="hud-label unit-label">KM/H</div>
+            </div>
+        </div>
+        <div class="telemetry-stack">
+            <div class="panel nos-panel">
+                <div class="panel-row">
+                    <span class="hud-label">NITRO BOOST</span>
+                    <span class="hud-mini-key">SHIFT</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill nos-fill" id="p1-nos-fill" style="width: 100%;"></div></div>
+            </div>
+            <div class="panel obj-panel">
+                <div class="panel-row">
+                    <span class="hud-label">ENERGY CORE</span>
+                    <span class="obj-count"><span id="p1-collected">0</span> / <span id="p1-total">10</span></span>
+                </div>
+                <div class="bar-track"><div class="bar-fill core-fill" id="p1-core-prog" style="width: 0%;"></div></div>
+            </div>
+        </div>
     </div>
+
+    <!-- P2 數位儀表群組 -->
     <div id="p2-hud" class="player-hud p2-hud hud-element">
-        <div class="panel"><div class="speed-val" id="p2-speed">0</div><div style="font-size:0.65rem; opacity:0.8; font-weight: 800; letter-spacing: 2px;">P2 KM/H</div></div>
-        <div class="panel"><div class="obj-count"><span id="p2-collected">0</span> / <span id="p2-total">10</span></div></div>
+        <div class="telemetry-stack">
+            <div class="panel nos-panel">
+                <div class="panel-row">
+                    <span class="hud-mini-key">R-SHIFT</span>
+                    <span class="hud-label">P2 NITRO</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill nos-fill" id="p2-nos-fill" style="width: 100%;"></div></div>
+            </div>
+            <div class="panel obj-panel">
+                <div class="panel-row">
+                    <span class="obj-count"><span id="p2-collected">0</span> / <span id="p2-total">10</span></span>
+                    <span class="hud-label">P2 CORE</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill core-fill" id="p2-core-prog" style="width: 0%;"></div></div>
+            </div>
+        </div>
+        <div class="tacho-panel">
+            <svg class="tacho-svg" viewBox="0 0 120 120">
+                <circle class="tacho-track" cx="60" cy="60" r="48" />
+                <circle class="tacho-arc p2-arc" id="p2-rpm-arc" cx="60" cy="60" r="48" />
+            </svg>
+            <div class="tacho-center">
+                <div class="gear-pill" id="p2-gear">1</div>
+                <div class="speed-val p2-speed-val" id="p2-speed">0</div>
+                <div class="hud-label unit-label">KM/H</div>
+            </div>
+        </div>
     </div>
 
-    <!-- PE 控制區 -->
+    <!-- 行動裝置觸控按鈕 -->
     <div id="mobile-controls-wrapper" class="mobile-controls-wrapper hud-element">
-        <div class="ctrl-p1" style="display: flex; gap: 30px;">
-            <div class="ctrl-group"><div class="touch-btn" id="p1-btn-left">←</div><div class="touch-btn" id="p1-btn-right">→</div></div>
-            <div class="ctrl-group"><div class="touch-btn" id="p1-btn-down">B</div><div class="touch-btn accel" id="p1-btn-up">GAS</div></div>
+        <div class="ctrl-p1">
+            <div class="ctrl-group">
+                <div class="touch-btn" id="p1-btn-left">◀</div>
+                <div class="touch-btn" id="p1-btn-right">▶</div>
+            </div>
+            <div class="ctrl-group">
+                <div class="touch-btn nos-btn" id="p1-btn-nos">NOS</div>
+                <div class="touch-btn" id="p1-btn-down">BRK</div>
+                <div class="touch-btn accel" id="p1-btn-up">GAS</div>
+            </div>
         </div>
-        <div class="ctrl-p2" style="display: flex; gap: 30px;">
-            <div class="ctrl-group"><div class="touch-btn" id="p2-btn-left">←</div><div class="touch-btn" id="p2-btn-right">→</div></div>
-            <div class="ctrl-group"><div class="touch-btn" id="p2-btn-down">B</div><div class="touch-btn accel" id="p2-btn-up">GAS</div></div>
+        <div class="ctrl-p2">
+            <div class="ctrl-group">
+                <div class="touch-btn" id="p2-btn-left">◀</div>
+                <div class="touch-btn" id="p2-btn-right">▶</div>
+            </div>
+            <div class="ctrl-group">
+                <div class="touch-btn nos-btn" id="p2-btn-nos">NOS</div>
+                <div class="touch-btn" id="p2-btn-down">BRK</div>
+                <div class="touch-btn accel" id="p2-btn-up">GAS</div>
+            </div>
         </div>
     </div>
 
-    <div id="warning-box"><div>⚠️ 邊界警報 ⚠️</div><div id="warn-timer">3</div> 秒後強制回傳</div>
+    <!-- 越界警告與分割線 -->
+    <div id="warning-box">
+        <div>⚠️ 超出競技場能量結界 ⚠️</div>
+        <div class="warn-sub"><span id="warn-timer">3</span> 秒後強制傳送回賽道</div>
+    </div>
     <div id="divider" class="divider hud-element"></div>
-    <div class="esc-tip hud-element" id="esc-ui-tip">ESC 返回中樞</div>
 </div>
 
-<script>
-    const COLORS = [0x00d4ff, 0xff007f, 0x00ff7f, 0xffcc00, 0xffffff, 0x8800ff];
-    const WORLD_LIMIT = 4500;
-
-    let scene, renderer, clock = new THREE.Clock();
-    let p1, p2, checkpoints = [];
-    let gameMode = 1, goalCount = 10, p1Color = COLORS[0], p2Color = COLORS[1];
-    let gameRunning = false, isFinished = false, startTime = 0;
-    const keys = {};
-
-    const isPE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || ('ontouchstart' in window);
-    if (isPE) document.body.classList.replace('pc-mode', 'pe-mode');
-
-    const PersistedSettings = {
-        master: 0.8, bgm: 0.3, engine: 0.5, sfx: 0.6, muted: false, theme: 'dark',
-        load() {
-            const data = JSON.parse(sessionStorage.getItem('racing_settings_v3') || '{}');
-            if (data.master !== undefined) this.master = data.master;
-            if (data.bgm !== undefined) this.bgm = data.bgm;
-            if (data.engine !== undefined) this.engine = data.engine;
-            if (data.theme !== undefined) this.theme = data.theme;
-            if (data.muted !== undefined) this.muted = data.muted;
-            
-            document.getElementById('vol-master').value = this.master;
-            document.getElementById('vol-bgm').value = this.bgm;
-            document.getElementById('vol-engine').value = this.engine;
-            setTheme(this.theme, false);
-        },
-        save() {
-            this.master = parseFloat(document.getElementById('vol-master').value);
-            this.bgm = parseFloat(document.getElementById('vol-bgm').value);
-            this.engine = parseFloat(document.getElementById('vol-engine').value);
-            sessionStorage.setItem('racing_settings_v3', JSON.stringify(this));
-        }
-    };
-
-    function setTheme(t, shouldSave = true) {
-        PersistedSettings.theme = t;
-        if (t === 'light') document.body.classList.add('theme-light');
-        else document.body.classList.remove('theme-light');
-        document.getElementById('theme-dark-btn').classList.toggle('active', t === 'dark');
-        document.getElementById('theme-light-btn').classList.toggle('active', t === 'light');
-        if (shouldSave) PersistedSettings.save();
-    }
-
-    const AudioEngine = {
-        ctx: null, masterGain: null, bgmGain: null, engineGain: null, p1Engine: null, p2Engine: null,
-        init() {
-            if (this.ctx) return;
-            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-            this.masterGain = this.ctx.createGain(); this.masterGain.connect(this.ctx.destination);
-            this.bgmGain = this.ctx.createGain(); this.bgmGain.connect(this.masterGain);
-            this.engineGain = this.ctx.createGain(); this.engineGain.connect(this.masterGain);
-            this.p1Engine = this.createCarEngine(); this.p2Engine = this.createCarEngine();
-            this.createBGM(); this.applySettings();
-        },
-        createCarEngine() {
-            const group = this.ctx.createGain(); group.connect(this.engineGain); group.gain.value = 0;
-            const filter = this.ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.Q.value = 8; filter.connect(group);
-            const osc1 = this.ctx.createOscillator(); osc1.type = 'sawtooth'; osc1.connect(filter); osc1.start();
-            const osc2 = this.ctx.createOscillator(); osc2.type = 'square'; osc2.connect(filter); osc2.start();
-            return { osc1, osc2, filter, gain: group };
-        },
-        updateEngine(engine, speed) {
-            if (!this.ctx) return;
-            const absSpeed = Math.abs(speed);
-            const rpm = 35 + absSpeed * 1.8 + (Math.random() * 2);
-            engine.osc1.frequency.setTargetAtTime(rpm, this.ctx.currentTime, 0.05);
-            engine.osc2.frequency.setTargetAtTime(rpm * 0.51, this.ctx.currentTime, 0.05);
-            engine.filter.frequency.setTargetAtTime(200 + absSpeed * 22, this.ctx.currentTime, 0.1);
-            engine.gain.gain.setTargetAtTime(Math.min(0.8, absSpeed/100 + 0.08), this.ctx.currentTime, 0.1);
-        },
-        createBGM() {
-            setInterval(() => {
-                if (!this.ctx || PersistedSettings.muted || !gameRunning) return;
-                const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
-                o.type = 'triangle'; o.frequency.setValueAtTime(50, this.ctx.currentTime);
-                o.frequency.exponentialRampToValueAtTime(20, this.ctx.currentTime + 0.4);
-                g.gain.setValueAtTime(0.08, this.ctx.currentTime);
-                g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
-                o.connect(g); g.connect(this.bgmGain); o.start(); o.stop(this.ctx.currentTime + 0.4);
-            }, 650);
-        },
-        playCollectSFX() {
-            if (!this.ctx || PersistedSettings.muted) return;
-            const o = this.ctx.createOscillator(); const g = this.ctx.createGain();
-            o.type = 'sine'; o.frequency.setValueAtTime(1000, this.ctx.currentTime);
-            o.frequency.exponentialRampToValueAtTime(2000, this.ctx.currentTime + 0.1);
-            g.gain.setValueAtTime(0.2, this.ctx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
-            o.connect(g); o.start(); o.stop(this.ctx.currentTime + 0.2);
-        },
-        applySettings() {
-            if (!this.masterGain) return;
-            this.masterGain.gain.setTargetAtTime(PersistedSettings.muted ? 0 : PersistedSettings.master, this.ctx.currentTime, 0.1);
-            this.bgmGain.gain.setTargetAtTime(PersistedSettings.bgm, this.ctx.currentTime, 0.1);
-            this.engineGain.gain.setTargetAtTime(PersistedSettings.engine, this.ctx.currentTime, 0.1);
-        }
-    };
-
-    function updateAudioSettings() { PersistedSettings.save(); AudioEngine.applySettings(); }
-    function toggleMute() { PersistedSettings.muted = !PersistedSettings.muted; document.getElementById('audio-btn').innerText = PersistedSettings.muted ? "🔇" : "🔊"; AudioEngine.applySettings(); PersistedSettings.save(); }
-    function openSettings() { document.getElementById('settings-overlay').style.display = 'flex'; }
-    function closeSettings() { document.getElementById('settings-overlay').style.display = 'none'; }
-
-    window.addEventListener('DOMContentLoaded', () => {
-        PersistedSettings.load();
-        const splash = document.getElementById('splash-screen');
-        const menu = document.getElementById('start-menu');
-        initUI();
-        setTimeout(() => {
-            splash.style.opacity = '0';
-            setTimeout(() => { splash.style.display = 'none'; menu.style.display = 'flex'; requestAnimationFrame(() => { menu.style.opacity = '1'; }); }, 500); 
-        }, 3000);
-        if (isPE) setupMobileEvents();
-    });
-
-    function setupMobileEvents() {
-        const bind = (id, k) => {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[k] = true; });
-            el.addEventListener('touchend', (e) => { e.preventDefault(); keys[k] = false; });
-        };
-        bind('p1-btn-up', 'KeyW'); bind('p1-btn-down', 'KeyS'); bind('p1-btn-left', 'KeyA'); bind('p1-btn-right', 'KeyD');
-        bind('p2-btn-up', 'ArrowUp'); bind('p2-btn-down', 'ArrowDown'); bind('p2-btn-left', 'ArrowLeft'); bind('p2-btn-right', 'ArrowRight');
-    }
-
-    window.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Escape' && gameRunning) returnToMenu(); });
-    window.addEventListener('keyup', e => { keys[e.code] = false; });
-
-    function initUI() {
-        const p1G = document.getElementById('p1-colors'), p2G = document.getElementById('p2-colors');
-        p1G.innerHTML = ""; p2G.innerHTML = "";
-        COLORS.forEach((c, i) => {
-            p1G.appendChild(createDot(c, i === 0, (color) => { p1Color = color; updateDots(p1G, color); }));
-            p2G.appendChild(createDot(c, i === 1, (color) => { p2Color = color; updateDots(p2G, color); }));
-        });
-    }
-    function createDot(color, isActive, callback) {
-        const dot = document.createElement('div');
-        dot.className = `color-dot ${isActive ? 'active' : ''}`;
-        dot.style.backgroundColor = '#' + color.toString(16).padStart(6, '0');
-        dot.onclick = () => callback(color);
-        return dot;
-    }
-    function updateDots(container, color) {
-        container.querySelectorAll('.color-dot').forEach(d => {
-            const hex = hexToRgb(color);
-            d.className = d.style.backgroundColor === hex ? 'color-dot active' : 'color-dot';
-        });
-    }
-    function hexToRgb(hex) { const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255; return `rgb(${r}, ${g}, ${b})`; }
-
-    function setMode(m) {
-        gameMode = m;
-        document.querySelectorAll('.options-group .btn').forEach(b => b.id && b.id.includes('mode') && b.classList.remove('active'));
-        document.getElementById(['mode-1p','mode-2p','mode-spec'][m-1]).classList.add('active');
-        if (m === 1) document.body.classList.add('mode-1p'); else document.body.classList.remove('mode-1p');
-    }
-    function setGoal(n) { 
-        goalCount = n; 
-        document.querySelectorAll('#diff-opts .btn').forEach(b => b.classList.toggle('active', parseInt(b.innerText) === n));
-    }
-
-    function initGame() {
-        if (renderer) { renderer.dispose(); if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement); }
-        scene = new THREE.Scene(); 
-        scene.background = new THREE.Color(PersistedSettings.theme === 'light' ? 0xe0e8f0 : 0x050505);
-        scene.fog = new THREE.Fog(scene.background, 500, 4500);
-
-        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        renderer.autoClear = false;
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.2;
-        document.body.appendChild(renderer.domElement);
-
-        scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.4)); 
-        const sun = new THREE.DirectionalLight(0xffffff, 0.8); 
-        sun.position.set(500, 1000, 200); 
-        scene.add(sun);
-
-        const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(12000, 12000), 
-            new THREE.MeshStandardMaterial({ color: PersistedSettings.theme === 'light' ? 0xcccccc : 0x111111, roughness: 0.6, metalness: 0.2 })
-        ); 
-        ground.rotation.x = -Math.PI / 2; 
-        ground.receiveShadow = true; 
-        scene.add(ground);
-        
-        const grid = new THREE.GridHelper(10000, 100, 0x00d4ff, PersistedSettings.theme === 'light' ? 0xbbbbbb : 0x222222); 
-        grid.position.y = 0.05; scene.add(grid);
-        
-        const border = new THREE.Mesh(new THREE.RingGeometry(WORLD_LIMIT, WORLD_LIMIT + 30, 64), new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.DoubleSide })); border.rotation.x = -Math.PI / 2; border.position.y = 0.5; scene.add(border);
-
-        createCheckpoints();
-        p1 = createCar(1, p1Color); p2 = createCar(2, p2Color); 
-        p1.pos.set(-80, 0, 0); p2.pos.set(80, 0, 0);
-        scene.add(p1.mesh); scene.add(p2.mesh);
-
-        document.getElementById('p1-arrow-path').setAttribute('fill', '#' + p1Color.toString(16).padStart(6,'0'));
-        document.getElementById('p2-arrow-path').setAttribute('fill', '#' + p2Color.toString(16).padStart(6,'0'));
-        
-        // 【關鍵修復】: 在遊戲載入完成後強制校準一次視窗比例，防止開局攝影機嚴重拉伸
-        window.addEventListener('resize', onWindowResize);
-        onWindowResize(); 
-    }
-
-    function createCheckpoints() {
-        checkpoints = []; const range = 3200;
-        const beamGeo = new THREE.CylinderGeometry(18, 18, 1200, 16), ringGeo = new THREE.RingGeometry(35, 65, 32);
-        for (let i = 0; i < goalCount; i++) {
-            const group = new THREE.Group();
-            const beam = new THREE.Mesh(beamGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.5, transparent: true, opacity: 0.7 }));
-            beam.position.y = 600; group.add(beam);
-            const ring = new THREE.Mesh(ringGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide })); 
-            ring.rotation.x = -Math.PI/2; ring.position.y = 1.5; group.add(ring);
-            group.position.set((Math.random()-0.5)*range*2, 0, (Math.random()-0.5)*range*2); scene.add(group);
-            checkpoints.push({ mesh: group, beam, ring, pos: group.position.clone() });
-        }
-    }
-
-    function createCar(id, color) {
-        const group = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 5.2), new THREE.MeshStandardMaterial({ color, roughness: 0.2, metalness: 0.7 }));
-        body.position.y = 0.6; body.castShadow = true; group.add(body);
-        
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.7, 2), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.1, metalness: 0.9 })); 
-        cabin.position.set(0, 1.35, -0.25); cabin.castShadow = true; group.add(cabin);
-
-        const neonLight = new THREE.PointLight(color, 2, 150);
-        neonLight.position.set(0, 5, 0); neonLight.castShadow = true;
-        neonLight.shadow.mapSize.width = 512; neonLight.shadow.mapSize.height = 512; neonLight.shadow.bias = -0.001;
-        group.add(neonLight);
-
-        const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 5500);
-        return { id, mesh: group, camera, pos: new THREE.Vector3(), rot: 0, vel: 0, oobTimer: 0, targetIndex: 0, color: new THREE.Color(color), aiTargetRot: 0, aiNoiseSeed: Math.random()*1000, mistakeTimer: 0, lastMistakeOffset: new THREE.Vector3() };
-    }
-
-    function updateAIInput(p, delta) {
-        if (p.targetIndex >= goalCount) return { up: false, down: false, left: false, right: false };
-        const target = checkpoints[p.targetIndex].pos, toTarget = target.clone().sub(p.pos), dist = toTarget.length();
-        p.mistakeTimer += delta;
-        if (p.mistakeTimer > 1.2) { p.mistakeTimer = 0; const s = Math.min(1, dist/1000)*85; p.lastMistakeOffset.set((Math.random()-0.5)*s, 0, (Math.random()-0.5)*s); }
-        const pt = target.clone().add(p.lastMistakeOffset).add(new THREE.Vector3(Math.sin(clock.elapsedTime*0.4)*40, 0, Math.cos(clock.elapsedTime*0.6)*40));
-        const ir = Math.atan2(pt.x-p.pos.x, pt.z-p.pos.z);
-        const dot = new THREE.Vector3(Math.sin(p.rot),0,Math.cos(p.rot)).dot(toTarget.clone().normalize());
-        p.aiTargetRot = THREE.MathUtils.lerp(p.aiTargetRot, ir, (dot<0)?0.08:(dist<150?0.07:0.04));
-        let rd = p.aiTargetRot - p.rot; while(rd > Math.PI) rd -= Math.PI*2; while(rd < -Math.PI) rd += Math.PI*2;
-        const decelerate = (Math.abs(rd)>1.1 || dot<-0.4 || (dist<150 && p.vel > 90));
-        return { up: !decelerate, down: decelerate, left: rd>0.07, right: rd<-0.07 };
-    }
-
-    function updatePhysics(p, delta) {
-        if (isFinished || !gameRunning) return;
-        const isAI = (gameMode === 3) || (gameMode === 1 && p.id === 2);
-        let ctrl = isAI ? updateAIInput(p, delta) : { up: p.id===1?keys['KeyW']:keys['ArrowUp'], down: p.id===1?keys['KeyS']:keys['ArrowDown'], left: p.id===1?keys['KeyA']:keys['ArrowLeft'], right: p.id===1?keys['KeyD']:keys['ArrowRight'] };
-        if (ctrl.up) p.vel += 1.8*delta*60; else if (ctrl.down) p.vel -= 1.5*delta*60; else p.vel *= 0.995;
-        const sp = 0.022 * (Math.min(1, Math.abs(p.vel)/35) + 0.3);
-        if (ctrl.left) p.rot += sp; if (ctrl.right) p.rot -= sp;
-        p.pos.x += Math.sin(p.rot)*p.vel*delta*2; p.pos.z += Math.cos(p.rot)*p.vel*delta*2;
-        p.mesh.position.copy(p.pos); p.mesh.rotation.y = p.rot;
-        
-        const warnBox = document.getElementById('warning-box');
-        if (Math.abs(p.pos.x) > WORLD_LIMIT || Math.abs(p.pos.z) > WORLD_LIMIT) {
-            if (p.id === 1 && gameMode !== 3) {
-                warnBox.classList.add('show-warn'); p.oobTimer += delta;
-                document.getElementById('warn-timer').innerText = Math.ceil(3.1-p.oobTimer);
-                if (p.oobTimer >= 3) { teleport(p); p.oobTimer = 0; }
-            } else teleport(p);
-        } else if (p.id === 1) { warnBox.classList.remove('show-warn'); p.oobTimer = 0; }
-        
-        p.camera.fov = 70 + Math.min(45, (Math.abs(p.vel)/250)*45); p.camera.updateProjectionMatrix();
-        const camOff = new THREE.Vector3(-Math.sin(p.rot)*32, 16, -Math.cos(p.rot)*32);
-        p.camera.position.copy(p.pos).add(camOff); p.camera.lookAt(p.pos.clone().add(new THREE.Vector3(0,3,0)));
-        const eng = p.id === 1 ? AudioEngine.p1Engine : AudioEngine.p2Engine;
-        if (eng) AudioEngine.updateEngine(eng, p.vel);
-        updateHUD(p); handleCollection(p);
-    }
-
-    function teleport(p) { p.pos.set((Math.random()-0.5)*WORLD_LIMIT*1.4, 0, (Math.random()-0.5)*WORLD_LIMIT*1.4); p.vel *= 0.1; p.aiTargetRot = p.rot; }
-
-    function updateHUD(p) {
-        document.getElementById(`p${p.id}-speed`).innerText = Math.round(Math.abs(p.vel*5.2));
-        document.getElementById(`p${p.id}-collected`).innerText = p.targetIndex;
-        if (p.targetIndex < goalCount) {
-            const target = checkpoints[p.targetIndex].pos, arrow = document.querySelector(`#p${p.id}-nav svg`), ta = Math.atan2(target.x-p.pos.x, target.z-p.pos.z);
-            arrow.style.transform = `rotate(${(ta-p.rot)*(180/Math.PI)}deg)`;
-            
-            const isSplit = gameMode !== 1;
-            const mapSize = isPE ? 110 : (isSplit ? 140 : 150);
-            const scale = (mapSize*0.8)/(WORLD_LIMIT*2);
-            
-            const setDot = (id, pos) => { 
-                const el = document.getElementById(id); 
-                if (el) { el.style.left = (pos.x*scale+mapSize/2)+'px'; el.style.top = (pos.z*scale+mapSize/2)+'px'; }
-            };
-            const other = p.id === 1 ? p2 : p1;
-            setDot(`p${p.id}-radar-self`, p.pos); setDot(`p${p.id}-radar-other`, other.pos); setDot(`p${p.id}-radar-target`, target);
-        }
-    }
-
-    function handleCollection(p) { if (p.targetIndex < goalCount && p.pos.distanceTo(checkpoints[p.targetIndex].pos) < 75) { p.targetIndex++; AudioEngine.playCollectSFX(); if (p.targetIndex >= goalCount) checkEnd(); } }
-
-    function checkEnd() {
-        if (isFinished) return; isFinished = true;
-        const totalTime = ((Date.now() - startTime)/1000).toFixed(2);
-        const msg = (gameMode === 3) ? (p1.targetIndex >= goalCount ? "AI 1 獲勝" : "AI 2 獲勝") : (p1.targetIndex >= goalCount ? "玩家 1 獲勝" : (gameMode === 1 ? "模仿型 AI 獲勝" : "玩家 2 獲勝"));
-        document.getElementById('win-title').innerText = msg;
-        document.getElementById('win-msg').innerText = `玩家 1 核心：${p1.targetIndex}\n對手/AI 核心：${p2.targetIndex}\n競速總耗時：${totalTime}s`;
-        document.getElementById('win-screen').style.display = 'flex';
-    }
-
-    function updateVisualsForViewport(viewer, other) {
-        checkpoints.forEach((cp, idx) => {
-            const oDone = (idx < other.targetIndex); cp.mesh.visible = (idx === viewer.targetIndex);
-            if (cp.mesh.visible) {
-                const mix = new THREE.Color().copy(viewer.color).lerp(other.color, 0.5);
-                if (oDone) { 
-                    cp.beam.material.color.copy(other.color); cp.beam.material.emissive.copy(other.color);
-                    cp.ring.material.color.copy(other.color); cp.ring.material.emissive.copy(other.color);
-                } else if (idx === other.targetIndex) { 
-                    cp.beam.material.color.copy(mix); cp.beam.material.emissive.copy(mix);
-                    cp.ring.material.color.copy(mix); cp.ring.material.emissive.copy(mix);
-                } else { 
-                    cp.beam.material.color.copy(viewer.color); cp.beam.material.emissive.copy(viewer.color);
-                    cp.ring.material.color.copy(viewer.color); cp.ring.material.emissive.copy(viewer.color);
-                }
-            }
-        });
-    }
-
-    function animate() {
-        if (!gameRunning) return;
-        requestAnimationFrame(animate);
-        const delta = clock.getDelta();
-        updatePhysics(p1, delta); updatePhysics(p2, delta);
-        
-        const w = window.innerWidth, h = window.innerHeight;
-        const isSplit = gameMode !== 1;
-        
-        // 【關鍵修復】: 動態切割方向 (RWD 響應式雙人模式)
-        if (isSplit) {
-            if (h > w) {
-                // 當螢幕是直的（例如手機拿直的），改成「上下切割」
-                updateVisualsForViewport(p1, p2); 
-                renderer.setViewport(0, h/2, w, h/2); renderer.setScissor(0, h/2, w, h/2); 
-                renderer.setScissorTest(true); renderer.render(scene, p1.camera);
-                
-                updateVisualsForViewport(p2, p1); 
-                renderer.setViewport(0, 0, w, h/2); renderer.setScissor(0, 0, w, h/2); 
-                renderer.setScissorTest(true); renderer.render(scene, p2.camera);
-            } else {
-                // 當螢幕是橫的（例如電腦），維持「左右切割」
-                updateVisualsForViewport(p1, p2); 
-                renderer.setViewport(0, 0, w/2, h); renderer.setScissor(0, 0, w/2, h); 
-                renderer.setScissorTest(true); renderer.render(scene, p1.camera);
-                
-                updateVisualsForViewport(p2, p1); 
-                renderer.setViewport(w/2, 0, w/2, h); renderer.setScissor(w/2, 0, w/2, h); 
-                renderer.setScissorTest(true); renderer.render(scene, p2.camera);
-            }
-        } else {
-            // 單人模式
-            updateVisualsForViewport(p1, p2); 
-            renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false); renderer.render(scene, p1.camera);
-        }
-    }
-
-    function startGame() {
-        AudioEngine.init(); const menu = document.getElementById('start-menu'); menu.style.opacity = '0';
-        setTimeout(() => {
-            menu.style.display = 'none';
-            document.querySelectorAll('.hud-element').forEach(el => {
-                const id = el.id;
-                if (gameMode === 1 && (id.includes('p2') || id === 'divider')) return;
-                
-                if (id === 'divider') el.style.display = 'block';
-                else if (id === 'mobile-controls-wrapper' && isPE && gameMode !== 3) el.style.display = 'flex';
-                else if (id !== 'mobile-controls-wrapper') el.style.display = 'block';
-
-                requestAnimationFrame(() => { el.classList.add('show'); });
-            });
-            document.getElementById('p1-total').innerText = goalCount; document.getElementById('p2-total').innerText = goalCount;
-            document.getElementById('p1-speed').innerText = '0'; document.getElementById('p2-speed').innerText = '0';
-            isFinished = false; startTime = Date.now();
-            initGame(); gameRunning = true; animate();
-        }, 500);
-    }
-
-    function returnToMenu() {
-        gameRunning = false;
-        for (let k in keys) delete keys[k];
-        if (renderer) {
-            renderer.domElement.parentNode && renderer.domElement.parentNode.removeChild(renderer.domElement);
-            renderer.dispose();
-        }
-        document.querySelectorAll('.hud-element').forEach(el => {
-            el.classList.remove('show'); setTimeout(() => el.style.display = 'none', 800);
-        });
-        document.getElementById('warning-box').classList.remove('show-warn');
-        document.getElementById('win-screen').style.display = 'none';
-        const menu = document.getElementById('start-menu');
-        menu.style.display = 'flex'; requestAnimationFrame(() => menu.style.opacity = '1');
-        if (AudioEngine.p1Engine) { AudioEngine.p1Engine.gain.gain.value = 0; AudioEngine.p2Engine.gain.gain.value = 0; }
-    }
-
-    // 【關鍵修復】: 視窗重置時，正確計算分割畫面比例
-    function onWindowResize() {
-        if (!renderer || !p1 || !p2) return;
-        const w = window.innerWidth, h = window.innerHeight; 
-        renderer.setSize(w, h);
-        
-        const isSplit = gameMode !== 1;
-        const divider = document.getElementById('divider');
-        
-        if (isSplit) {
-            if (h > w) {
-                // 直向：畫面分為上下兩塊，比例是 寬度 / (高度的一半)
-                p1.camera.aspect = w / (h / 2);
-                p2.camera.aspect = w / (h / 2);
-                divider.classList.add('horizontal');
-            } else {
-                // 橫向：畫面分為左右兩塊，比例是 (寬度的一半) / 高度
-                p1.camera.aspect = (w / 2) / h;
-                p2.camera.aspect = (w / 2) / h;
-                divider.classList.remove('horizontal');
-            }
-        } else {
-            // 單人：直接抓全螢幕長寬比
-            p1.camera.aspect = w / h;
-            p2.camera.aspect = w / h; 
-        }
-        
-        p1.camera.updateProjectionMatrix();
-        p2.camera.updateProjectionMatrix();
-    }
-</script>
+<script src="js/config.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/sky.js"></script>
+<script src="js/car.js"></script>
+<script src="js/world.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
